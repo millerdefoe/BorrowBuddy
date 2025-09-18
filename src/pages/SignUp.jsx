@@ -1,227 +1,175 @@
 import React, { useEffect, useState } from "react";
+import { MdArrowBackIos } from "react-icons/md";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuthState } from "react-firebase-hooks/auth";
-import {
-    createUserWithEmailAndPassword,
-    updateProfile,
-} from "firebase/auth";
+import { auth, signInWithGoogle, signInWithFacebook } from "../firebase/firebase.js";
+import { createUserWithEmailAndPassword } from "firebase/auth";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
-import { auth, signInWithGoogle, signInWithFacebook } from "../firebase/firebase.js";
+const SignUp = () => {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [user, loading, error] = useAuthState(auth);
+  const navigate = useNavigate();
 
-// icons
-import { FiMail, FiLock, FiUser, FiEye, FiEyeOff } from "react-icons/fi";
-import { FaGoogle, FaFacebook } from "react-icons/fa";
+  const handlesubmit = (e) => {
+    e.preventDefault();
+    if (fullName === "") {
+      toast.error("Full Name is required!");
+    } else if (password === "") {
+      toast.error("Password is required!");
+    } else if (password.length < 8) {
+      toast.error("Password must atleast be of 8 characters!");
+    } else if (email === "") {
+      toast.error("Email-id is required!");
+    } else {
+      createUserWithEmailAndPassword(auth, email, password)
+        .then((userCredentials) => {
+          console.log(userCredentials);
+        })
+        .catch((err) => {
+          if (err.code === "auth/email-already-in-use") {
+            toast.error("Email already registered, login to continue");
+          } else {
+            toast.error("Error occured, please try again");
+          }
+        });
+    }
+  };
 
-const Signup = () => {
-    const [form, setForm] = useState({ fullName: "", email: "", password: "" });
-    const [agree, setAgree] = useState(false);
-    const [showPwd, setShowPwd] = useState(false);
-    const [submitting, setSubmitting] = useState(false);
-    const [user, loading] = useAuthState(auth);
-    const navigate = useNavigate();
+  useEffect(() => {
+    if (loading) return;
+    if (user) {
+      navigate("/");
+    }
+  }, [user, loading, navigate]);
 
-    const onChange = (e) =>
-        setForm((p) => ({ ...p, [e.target.name]: e.target.value }));
+  return (
+    <div className="max-w-[100%] mx-auto">
+      <div className="flex items-center justify-between text-purple-500 font-bold mt-5 p-1">
+        <Link to={"/login"}>
+          <div className="cursor-pointer flex items-center text-xs">
+            <MdArrowBackIos />
+            Back to login
+          </div>
+        </Link>
 
-    const validate = () => {
-        if (!form.fullName.trim()) return toast.error("Full name is required!");
-        if (!form.email.trim()) return toast.error("Email is required!");
-        if (form.password.length < 8)
-            return toast.error("Password must be at least 8 characters!");
-        if (!agree) return toast.error("Please accept the terms & privacy policy.");
-        return true;
-    };
-
-    const onSubmit = async (e) => {
-        e.preventDefault();
-        if (!validate()) return;
-
-        try {
-            setSubmitting(true);
-            const cred = await createUserWithEmailAndPassword(
-                auth,
-                form.email,
-                form.password
-            );
-            // Save display name
-            await updateProfile(cred.user, { displayName: form.fullName.trim() });
-            toast.success("Account created 🎉");
-            navigate("/");
-        } catch (err) {
-            if (err.code === "auth/email-already-in-use") {
-                toast.error("Email already registered — try logging in.");
-            } else {
-                toast.error(err.message || "Signup failed. Try again.");
-            }
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    useEffect(() => {
-        if (!loading && user) navigate("/");
-    }, [user, loading, navigate]);
-
-    return (
-        <div className="min-h-screen w-full bg-gradient-to-b from-indigo-50 to-indigo-100 flex flex-col items-center">
-            {/* Logo blob */}
-            <div className="mt-12 mb-4 w-16 h-16 rounded-2xl bg-gray-900 flex items-center justify-center">
-                <span className="text-white text-xl font-bold">L</span>
-            </div>
-
-            {/* Heading */}
-            <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 text-center">
-                Create your LendShare account
-            </h1>
-            <p className="text-gray-500 mt-2 mb-6 text-center">Sign up to get started</p>
-
-            {/* Card */}
-            <div className="w-[92%] max-w-[680px] bg-white rounded-2xl shadow-md p-6 md:p-8">
-                <h2 className="text-lg font-semibold text-gray-800 mb-4">Sign Up</h2>
-
-                <form onSubmit={onSubmit} className="space-y-4">
-                    {/* Full Name */}
-                    <div className="relative">
-                        <FiUser className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input
-                            type="text"
-                            name="fullName"
-                            value={form.fullName}
-                            onChange={onChange}
-                            placeholder="Full name"
-                            className="w-full h-[44px] pl-10 pr-3 rounded-md border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 transition placeholder:text-gray-400"
-                        />
-                    </div>
-
-                    {/* Email */}
-                    <div className="relative">
-                        <FiMail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input
-                            type="email"
-                            name="email"
-                            value={form.email}
-                            onChange={onChange}
-                            placeholder="Email"
-                            autoComplete="email"
-                            className="w-full h-[44px] pl-10 pr-3 rounded-md border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 transition placeholder:text-gray-400"
-                        />
-                    </div>
-
-                    {/* Password */}
-                    <div className="relative">
-                        <FiLock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input
-                            type={showPwd ? "text" : "password"}
-                            name="password"
-                            value={form.password}
-                            onChange={onChange}
-                            placeholder="Password (min 8 characters)"
-                            autoComplete="new-password"
-                            className="w-full h-[44px] pl-10 pr-10 rounded-md border border-gray-200 focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 transition placeholder:text-gray-400"
-                        />
-                        <button
-                            type="button"
-                            aria-label={showPwd ? "Hide password" : "Show password"}
-                            onClick={() => setShowPwd((v) => !v)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                        >
-                            {showPwd ? <FiEyeOff /> : <FiEye />}
-                        </button>
-                    </div>
-
-                    {/* Terms */}
-                    <label className="flex items-center gap-3 text-sm text-gray-700">
-                        <input
-                            type="checkbox"
-                            checked={agree}
-                            onChange={(e) => setAgree(e.target.checked)}
-                            className="w-4 h-4 accent-indigo-600"
-                        />
-                        <span>
-              I agree to the{" "}
-                            <a href="#tos" className="text-indigo-600 hover:underline">
-                Terms & Conditions
-              </a>{" "}
-                            and{" "}
-                            <a href="#privacy" className="text-indigo-600 hover:underline">
-                Privacy Policy
-              </a>
-              .
+        <div className="cursor-pointer text-xs">Need any help?</div>
+      </div>
+      <h1 className="text-2xl text-gray-800 font-medium text-center mt-5 p-2">
+        Registration
+      </h1>
+      <p className="text-gray-500 leading-5 mb-2 text-center">
+        fill the details to register
+      </p>
+      {error && <div className="my-4 text-center"> {error.message} </div>}
+      <form
+        onSubmit={handlesubmit}
+        className="flex flex-col justify-center items-center"
+      >
+        <label className="relative">
+          <input
+            type="text"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            className="my-2 mx-1 w-[270px] h-[30] xs:w-[360px] xs:h-[40px] md:w-[450px] md:h-[50px] px-6 py-3 rounded-full outline-none border-[1px] border-gray-400 focus:border-purple-500 transition duration-200"
+          />
+          <span className="absolute top-5 text-gray-500 left-0 mx-6 px-2 transition duration-300 input-text">
+            {fullName ? "" : "Full Name"}
+          </span>
+        </label>
+        <label className="relative">
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="my-2 mx-1 w-[270px] h-[30] xs:w-[360px] xs:h-[40px] md:w-[450px] md:h-[50px] px-6 py-3 rounded-full outline-none border-[1px] border-gray-400 focus:border-purple-500 transition duration-200"
+          />
+          <span className=" absolute top-5 text-gray-500 left-0 mx-6 px-2 transition duration-300 input-text">
+            {email ? "" : "Email"}
+          </span>
+        </label>
+        <label className="relative">
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="my-2 mx-1 w-[270px] h-[30] xs:w-[360px] xs:h-[40px] md:w-[450px] md:h-[50px] px-6 py-3 rounded-full outline-none border-[1px] border-gray-400 focus:border-purple-500 transition duration-200"
+          />
+          <span className="absolute w-[80px] top-5 text-gray-500 left-0 mx-6 px-2 transition duration-300 input-text">
+            {password ? "" : "Password"}
+          </span>
+        </label>
+        <div className="flex items-center my-2 py-1 justify-center w-[270px] h-[30] xs:w-[360px] xs:h-[40px] md:w-[450px] md:h-[50px]">
+          <input
+            id="link-checkbox"
+            type="checkbox"
+            value=""
+            className="w-5 h-5 rounded-full text-purple-600 bg-gray-100 border-gray-300 focus:ring-purple-500 dark:focus:ring-purple-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+          />
+          <label
+            htmlFor="link-checkbox"
+            className="ml-4 text-base font-medium text-gray-900"
+          >
+            I agree with the{" "}
+            <span className="text-purple-600 dark:text-purple-600 hover:underline">
+              terms & conditions{" "}
             </span>
-                    </label>
-
-                    {/* Submit */}
-                    <button
-                        type="submit"
-                        disabled={submitting}
-                        className="w-full h-[44px] rounded-md bg-gray-900 text-white font-semibold flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-60 transition"
-                    >
-                        {submitting ? "Creating account..." : "Create account"} <span aria-hidden>→</span>
-                    </button>
-                </form>
-
-                {/* Divider */}
-                <div className="flex items-center gap-3 my-6 text-gray-400">
-                    <div className="flex-1 h-px bg-gray-200" />
-                    <span className="text-sm">or</span>
-                    <div className="flex-1 h-px bg-gray-200" />
-                </div>
-
-                {/* OAuth */}
-                <div className="space-y-3">
-                    <button
-                        type="button"
-                        onClick={async () => {
-                            try {
-                                await signInWithGoogle();
-                                toast.success("Signed up with Google");
-                                navigate("/");
-                            } catch (err) {
-                                toast.error(err.message || "Google sign-up failed");
-                            }
-                        }}
-                        className="w-full h-[44px] rounded-md border border-gray-200 bg-white text-gray-800 font-medium flex items-center justify-center gap-3 hover:bg-gray-50 transition"
-                    >
-                        <FaGoogle /> Continue with Google
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={async () => {
-                            try {
-                                await signInWithFacebook();
-                                toast.success("Signed up with Facebook");
-                                navigate("/");
-                            } catch (err) {
-                                toast.error(err.message || "Facebook sign-up failed");
-                            }
-                        }}
-                        className="w-full h-[44px] rounded-md border border-gray-200 bg-white text-gray-800 font-medium flex items-center justify-center gap-3 hover:bg-gray-50 transition"
-                    >
-                        <FaFacebook /> Continue with Facebook
-                    </button>
-                </div>
-
-                {/* Footer */}
-                <p className="text-center text-sm text-gray-600 mt-6">
-                    Already have an account?{" "}
-                    <Link to="/login" className="text-indigo-600 hover:text-indigo-700 font-medium">
-                        Log in
-                    </Link>
-                </p>
-            </div>
-
-            <p className="text-xs text-gray-500 mt-6 mb-10">
-                By continuing, you agree to our{" "}
-                <a className="underline underline-offset-2" href="#tos">Terms of Service</a> and{" "}
-                <a className="underline underline-offset-2" href="#privacy">Privacy Policy</a>
-            </p>
-
-            <ToastContainer />
+            and{" "}
+            <span className="text-purple-600 dark:text-purple-600 hover:underline">
+              privacy-policy
+            </span>
+          </label>
         </div>
-    );
+        <button
+          type="submit"
+          className="w-[270px] h-[30] xs:w-[360px] xs:h-[40px] md:w-[450px] md:h-[50px] bg-purple-500 hover:bg-purple-700 p-2 md:p-0 text-white text-base rounded-full mt-5 md:mt-4"
+        >
+          Submit
+        </button>
+        <ToastContainer />
+      </form>
+      <div className="flex items-center justify-center mt-5 text-gray-500">
+        <div className="border-[1px] w-[200px] border-gray-300 mr-1" />
+        OR
+        <div className="border-[1px] w-[200px] border-gray-300 ml-1"></div>
+      </div>
+      <div className="flex flex-col items-center">
+        <button
+          type="submit"
+          className="w-[270px] h-[30] xs:w-[360px] xs:h-[40px] md:w-[450px] md:h-[50px] p-2 md:p-0 bg-white border-gray-200 border-[2px] text-base font-medium rounded-full mt-5 md:mt-4 flex items-center justify-center"
+          onClick={() => signInWithGoogle()}
+        >
+          <img
+            src={require("../assets/Google.png")}
+            alt="google"
+            className="h-[25px] md:h-[28px] mr-[6px]"
+          />
+          With Google
+        </button>
+        <button
+          type="submit"
+          className="w-[270px] h-[30] xs:w-[360px] xs:h-[40px] md:w-[450px] md:h-[50px] p-2 md:p-0 bg-gray-100 border-[2px] text-base font-medium rounded-full my-5 md:mt-4 flex items-center justify-center"
+          onClick={() => signInWithFacebook()}
+        >
+          <img
+            src={require("../assets/Facebook.png")}
+            alt="facebook"
+            className="h-[30px] sm:h-[36px] mr-[2px]"
+          />
+          With Facebook
+        </button>
+        <div className="text-gray-600 mt-2 mb-5">
+          Already have an account?{" "}
+          <Link to={"/login"}>
+            <span className="text-purple-500 font-medium">Login</span>
+          </Link>{" "}
+        </div>
+      </div>
+    </div>
+  );
 };
 
-export default Signup;
+export default SignUp;

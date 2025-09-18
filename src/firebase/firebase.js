@@ -26,32 +26,43 @@ const firebaseConfig = {
 
 // Persist auth in this browser
 const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
 
-export const auth = getAuth(app);
 setPersistence(auth, browserLocalPersistence);
 
-export const db = getFirestore(app);
 
-// ---- Providers + helpers (Google & Facebook) ----
+
 const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: "select_account" });
+
+const signInWithGoogle = async () => {
+  try {
+    const res = await signInWithPopup(auth, googleProvider);
+    const user = res.user;
+    console.log(user);
+  } catch (err) {
+    console.error(err);
+    alert(err.message);
+  }
+};
 
 const facebookProvider = new FacebookAuthProvider();
-// If you only need email & public profile, defaults are fine.
-// facebookProvider.addScope("public_profile");
-// facebookProvider.addScope("email");
+const signInWithFacebook = async () => {
+  try {
+    const res = await signInWithPopup(auth, facebookProvider);
+    const user = res.user;
+    console.log(user);
+  } catch (err) {
+    console.error(err);
+    alert(err.message);
+  }
+};
 
-export function signInWithGoogle() {
-  return signInWithPopup(auth, googleProvider);
-}
+const logout = () => {
+  signOut(auth);
+};
 
-export function signInWithFacebook() {
-  return signInWithPopup(auth, facebookProvider);
-}
-
-export function logout() {
-  return signOut(auth);
-}
+export { app, auth, db, signInWithGoogle, signInWithFacebook, logout };
 
 // ---- Local emulators in dev ----
 if (import.meta.env.DEV) {
