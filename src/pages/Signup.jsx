@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { auth, db } from "../firebase/firebase.js";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
-//
+
 export default function Signup() {
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
