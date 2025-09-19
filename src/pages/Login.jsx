@@ -1,9 +1,8 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { ToastContainer, toast } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
-import { auth } from "../firebase/firebase.js";
+import { auth, db } from "../firebase/firebase.js";
+import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -11,101 +10,125 @@ export default function Login() {
   const [show, setShow] = useState(false);
   const [agree, setAgree] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState("");
   const navigate = useNavigate();
 
   const canSubmit = email.trim() && pw.length >= 6 && agree && !loading;
 
+  const friendlyError = (code, message) => {
+    switch (code) {
+      case "auth/invalid-email": return "Please enter a valid email address.";
+      case "auth/user-disabled": return "This account has been disabled.";
+      case "auth/user-not-found":
+      case "auth/wrong-password": return "Incorrect email or password.";
+      case "auth/too-many-requests": return "Too many attempts. Please try again later.";
+      default: return message || "Failed to sign in.";
+    }
+  };
+
   const onSubmit = async (e) => {
     e.preventDefault();
     if (!canSubmit) return;
-    setLoading(true);
+    setErr(""); setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email.trim(), pw);
-      toast.success("Signed in");
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), pw);
+
+      // ✅ Ensure Firestore user document exists (create if missing)
+      const ref = doc(db, "users", cred.user.uid);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          uid: cred.user.uid,
+          name: cred.user.displayName || email.split("@")[0],
+          email: email.trim(),
+          city: null,
+          createdAt: serverTimestamp(),
+        });
+      }
+
       navigate("/browse");
-    } catch (err) {
-      toast.error(err.message || "Failed to sign in");
+    } catch (e) {
+      setErr(friendlyError(e?.code, e?.message));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-      <div className="container">
-        <div className="card">
-          <h2 className="card-title" style={{ textAlign: "center" }}>Sign in</h2>
+      <div style={{ maxWidth: 420, margin: "0 auto", width: "100%" }}>
+        <div className="card" style={{ textAlign: "left" }}>
+          <h2 style={{ textAlign: "center", marginTop: 0 }}>Sign in</h2>
 
-          <form className="form" onSubmit={onSubmit}>
-            <div className="form-group">
-              <label>Email or mobile phone number</label>
+          {err && (
+              <div role="alert" style={{
+                padding: "0.75rem 1rem",
+                border: "1px solid #c62828",
+                background: "rgba(198,40,40,0.1)",
+                borderRadius: 8,
+                marginBottom: 12,
+                fontSize: 14,
+              }}>{err}</div>
+          )}
+
+          <form onSubmit={onSubmit}>
+            <div style={{ marginBottom: 12 }}>
+              <label htmlFor="email" style={{ display: "block", marginBottom: 6 }}>Email</label>
               <input
-                  className="form-input"
-                  type="text"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="username"
-                  required
+                  id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com" autoComplete="username" required
+                  style={{ width:"100%", padding:"0.6rem 0.75rem", borderRadius:8, border:"1px solid #ccc", background:"transparent", color:"inherit" }}
               />
             </div>
 
-            <div className="form-group">
-              <label>Your password</label>
+            <div style={{ marginBottom: 12 }}>
+              <label htmlFor="password" style={{ display: "block", marginBottom: 6 }}>Password</label>
               <div style={{ position: "relative" }}>
                 <input
-                    className="form-input"
-                    type={show ? "text" : "password"}
-                    value={pw}
-                    onChange={(e) => setPw(e.target.value)}
-                    placeholder="••••••••"
-                    autoComplete="current-password"
-                    required
+                    id="password" type={show ? "text" : "password"} value={pw}
+                    onChange={(e) => setPw(e.target.value)} placeholder="••••••••"
+                    autoComplete="current-password" required minLength={6}
+                    style={{ width:"100%", padding:"0.6rem 2.75rem 0.6rem 0.75rem", borderRadius:8, border:"1px solid #ccc", background:"transparent", color:"inherit" }}
                 />
                 <button
-                    type="button"
-                    className="link-ghost"
-                    onClick={() => setShow((s) => !s)}
-                    style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)" }}
+                    type="button" onClick={() => setShow(s => !s)}
                     aria-label={show ? "Hide password" : "Show password"}
-                >
+                    style={{ position:"absolute", right:6, top:"50%", transform:"translateY(-50%)",
+                      borderRadius:8, border:"1px solid transparent", padding:"0.35em 0.6em",
+                      fontSize:12, background:"transparent", cursor:"pointer" }}>
                   {show ? "Hide" : "Show"}
                 </button>
               </div>
             </div>
 
-            {/* agree checkbox */}
-            <div className="form-checkbox" style={{ marginTop: 6 }}>
-              <label>
-                <input
-                    type="checkbox"
-                    checked={agree}
-                    onChange={(e) => setAgree(e.target.checked)}
-                />
-                I agree to the <a href="#">Terms of use</a> &{" "}
-                <a href="#">Privacy Policy</a>.
+            <div style={{ margin:"6px 0 14px 0", fontSize:14 }}>
+              <label style={{ cursor:"pointer" }}>
+                <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginRight: 8 }} />
+                I agree to the <a href="#">Terms of Use</a> & <a href="#">Privacy Policy</a>.
               </label>
             </div>
 
-            <button className="form-button" type="submit" disabled={!canSubmit}>
+            <button type="submit" disabled={!canSubmit}>
               {loading ? "Logging in…" : "Login"}
             </button>
           </form>
 
-          {/* helper links row (optional) */}
-          <div className="row-between" style={{ marginTop: 16, fontSize: 14, gap: 16 }}>
-            <a className="link" href="#">Other issue with sign in</a>
-            <a className="link" href="#">Forget your password</a>
+          <div style={{ marginTop:16, display:"flex", justifyContent:"space-between", fontSize:14, gap:12 }}>
+            <a href="#">Need help signing in?</a>
+            <a href="#" onClick={(e) => e.preventDefault()}>Forgot password</a>
           </div>
 
-          {/* divider + big CTA */}
-          <div className="form-divider" style={{ marginTop: 28 }}>
-            New to our community
+          <div style={{ marginTop:24, textAlign:"center", color:"#888", fontSize:14 }}>
+            New to BorrowBuddy?
           </div>
-          <Link to="/signup" className="form-button outline" style={{ marginTop: 16, textAlign: "center" }}>
+
+          <Link
+              to="/signup"
+              style={{ display:"inline-block", marginTop:12, textDecoration:"none",
+                borderRadius:8, border:"1px solid currentColor", padding:"0.6em 1.2em" }}
+              aria-label="Create an account"
+          >
             Create an account
           </Link>
-
-          <ToastContainer position="top-center" />
         </div>
       </div>
   );
