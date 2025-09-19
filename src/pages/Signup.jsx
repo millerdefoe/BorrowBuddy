@@ -33,7 +33,7 @@ export default function Signup() {
             const cred = await createUserWithEmailAndPassword(auth, email.trim(), pw);
             await updateProfile(cred.user, { displayName: name.trim() });
 
-            // ✅ Create Firestore user document
+            //  Create Firestore user document
             await setDoc(doc(db, "users", cred.user.uid), {
                 uid: cred.user.uid,
                 name: name.trim(),
