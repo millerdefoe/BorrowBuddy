@@ -33,7 +33,7 @@ export default function Login() {
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim(), pw);
 
-      // ✅ Ensure Firestore user document exists (create if missing)
+
       const ref = doc(db, "users", cred.user.uid);
       const snap = await getDoc(ref);
       if (!snap.exists()) {
