@@ -1,134 +1,112 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { MdArrowBackIos } from "react-icons/md";
-import { auth } from "../firebase/firebase.js";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { useAuthState } from "react-firebase-hooks/auth";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { auth } from "../firebase/firebase.js";
 
-const initialState = { email: "", password: "" };
-
-function Login() {
-  const [data, setData] = useState(initialState);
-  const { email, password } = data;
-
-  // react-firebase-hooks: gives user (firebase.User|null), loading, error (hook error)
-  const [user, loading, hookError] = useAuthState(auth);
+export default function Login() {
+  const [email, setEmail] = useState("");
+  const [pw, setPw] = useState("");
+  const [show, setShow] = useState(false);
+  const [agree, setAgree] = useState(false);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
+  const canSubmit = email.trim() && pw.length >= 6 && agree && !loading;
+
+  const onSubmit = async (e) => {
     e.preventDefault();
-
-    if (!email.trim()) {
-      toast.error("Email is required!");
-      return;
-    }
-    if (!password) {
-      toast.error("Password is required!");
-      return;
-    }
-
+    if (!canSubmit) return;
+    setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      // Navigation happens in the effect below once `user` is non-null
-      toast.success("Signed in!");
+      await signInWithEmailAndPassword(auth, email.trim(), pw);
+      toast.success("Signed in");
+      navigate("/browse");
     } catch (err) {
-      // Handle common auth errors
-      switch (err.code) {
-        case "auth/invalid-email":
-          toast.error("Invalid email address.");
-          break;
-        case "auth/user-not-found":
-          toast.error("No account found for this email.");
-          break;
-        case "auth/wrong-password":
-          toast.error("Incorrect password.");
-          break;
-        case "auth/too-many-requests":
-          toast.error("Too many attempts. Try again later.");
-          break;
-        default:
-          toast.error("Sign-in failed. Please try again.");
-      }
-      // Optional: console for debugging
-      console.error("[Login] signIn error:", err);
+      toast.error(err.message || "Failed to sign in");
+    } finally {
+      setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    if (loading) return;           // still checking auth
-    if (user) navigate("/");       // already signed in -> home
-  }, [user, loading, navigate]);
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setData((prev) => ({ ...prev, [name]: value }));
   };
 
   return (
-      <div className="max-w-xl mx-auto px-4 py-6">
-        <div className="flex items-center justify-between text-purple-600 font-semibold">
-          <Link to="/signup" className="flex items-center text-sm">
-            <MdArrowBackIos />
-            Back to sign up
-          </Link>
-          <span className="text-sm cursor-default">Need any help?</span>
-        </div>
+      <div className="container">
+        <div className="card">
+          <h2 className="card-title" style={{ textAlign: "center" }}>Sign in</h2>
 
-        <h1 className="text-2xl text-gray-800 text-center font-medium mt-6">Login</h1>
-        <p className="text-gray-500 text-center mb-4">Sign in to continue</p>
-
-        {/* Hook error (rare) */}
-        {hookError && (
-            <div className="my-4 text-center text-red-600">
-              {hookError.message}
+          <form className="form" onSubmit={onSubmit}>
+            <div className="form-group">
+              <label>Email or mobile phone number</label>
+              <input
+                  className="form-input"
+                  type="text"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="username"
+                  required
+              />
             </div>
-        )}
 
-        <form
-            onSubmit={handleSubmit}
-            className="flex flex-col items-center gap-3 mt-2"
-        >
-          <label className="relative w-full max-w-md">
-            <input
-                type="email"
-                name="email"
-                value={email}
-                id="email"
-                onChange={handleChange}
-                autoComplete="email"
-                className="w-full px-6 py-3 rounded-full border border-gray-300 outline-none focus:border-purple-600 transition"
-                placeholder="Email"
-            />
-          </label>
+            <div className="form-group">
+              <label>Your password</label>
+              <div style={{ position: "relative" }}>
+                <input
+                    className="form-input"
+                    type={show ? "text" : "password"}
+                    value={pw}
+                    onChange={(e) => setPw(e.target.value)}
+                    placeholder="••••••••"
+                    autoComplete="current-password"
+                    required
+                />
+                <button
+                    type="button"
+                    className="link-ghost"
+                    onClick={() => setShow((s) => !s)}
+                    style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)" }}
+                    aria-label={show ? "Hide password" : "Show password"}
+                >
+                  {show ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
 
-          <label className="relative w-full max-w-md">
-            <input
-                type="password"
-                name="password"
-                value={password}
-                id="password"
-                onChange={handleChange}
-                autoComplete="current-password"
-                className="w-full px-6 py-3 rounded-full border border-gray-300 outline-none focus:border-purple-600 transition"
-                placeholder="Password"
-            />
-          </label>
+            {/* agree checkbox */}
+            <div className="form-checkbox" style={{ marginTop: 6 }}>
+              <label>
+                <input
+                    type="checkbox"
+                    checked={agree}
+                    onChange={(e) => setAgree(e.target.checked)}
+                />
+                I agree to the <a href="#">Terms of use</a> &{" "}
+                <a href="#">Privacy Policy</a>.
+              </label>
+            </div>
 
-          <button
-              type="submit"
-              disabled={loading}
-              className="w-full max-w-md py-3 rounded-full bg-purple-700 text-white font-semibold mt-2 disabled:opacity-60"
-          >
-            {loading ? "Signing in..." : "Submit"}
-          </button>
-        </form>
+            <button className="form-button" type="submit" disabled={!canSubmit}>
+              {loading ? "Logging in…" : "Login"}
+            </button>
+          </form>
 
-        {/* Toasts (you can move this to App.jsx to use globally) */}
-        <ToastContainer position="top-center" />
+          {/* helper links row (optional) */}
+          <div className="row-between" style={{ marginTop: 16, fontSize: 14, gap: 16 }}>
+            <a className="link" href="#">Other issue with sign in</a>
+            <a className="link" href="#">Forget your password</a>
+          </div>
+
+          {/* divider + big CTA */}
+          <div className="form-divider" style={{ marginTop: 28 }}>
+            New to our community
+          </div>
+          <Link to="/signup" className="form-button outline" style={{ marginTop: 16, textAlign: "center" }}>
+            Create an account
+          </Link>
+
+          <ToastContainer position="top-center" />
+        </div>
       </div>
   );
 }
-
-export default Login;
