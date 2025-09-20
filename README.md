@@ -7,7 +7,7 @@ BorrowBuddy is a web app built with **React (Vite, JavaScript)** and **Firebase 
 - **Frontend:** React (Vite, JavaScript)
 - **Backend-as-a-Service:** Firebase (Authentication, Firestore)
 - **Local Dev:** Firebase Emulators (Auth + Firestore)
-- **State:** Direct Firestore SDK calls 
+- **State:** Direct Firestore SDK calls
 
 ---
 
@@ -16,7 +16,7 @@ BorrowBuddy is a web app built with **React (Vite, JavaScript)** and **Firebase 
 - **Node.js** ≥ 18.x (LTS)
 - **Git**
 - **Firebase CLI:** `npm i -g firebase-tools` then `firebase login`
-- **Access to the Firebase Project** 
+- **Access to the Firebase Project**
 
 ---
 
