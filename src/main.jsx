@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client";
 import { createBrowserRouter, RouterProvider, Link } from "react-router-dom";
 import App from "./App.jsx";
 import "./index.css";
-import Home from "./components/Home.jsx";
+import Home from "./pages/home/Home.jsx";
 
 // const Browse = () => <div>Browse (todo)</div>;
 const Login = () => <div>Login (todo)</div>;
