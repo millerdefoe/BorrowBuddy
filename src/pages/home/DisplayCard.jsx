@@ -19,13 +19,13 @@ export default function DisplayCard({
       viewBox="0 0 16 16"
     >
       <path
-        fill-rule="evenodd"
+        fillRule="evenodd"
         d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314"
       />
     </svg>
   );
   return (
-    <div className="flex flex-col gap-4 rounded-md border-1 border-neutral-200 p-4 shadow-sm">
+    <div className="flex max-w-[300px] cursor-pointer flex-col gap-4 rounded-md border-1 border-neutral-200 p-4 shadow-sm">
       <img
         src={image}
         className="max-h-[150px] max-w-[200px] self-center"
