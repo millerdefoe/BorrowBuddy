@@ -1,6 +1,14 @@
 import { db } from "./firebase";
 import {
-  collection, addDoc, serverTimestamp, query, where, orderBy, getDocs, doc, setDoc
+  collection,
+  addDoc,
+  serverTimestamp,
+  query,
+  where,
+  orderBy,
+  getDocs,
+  doc,
+  setDoc,
 } from "firebase/firestore";
 
 // Save user's city
@@ -10,7 +18,8 @@ export async function updateUserCity(uid, city) {
 
 // Create an item
 export async function createItem(ownerId, input) {
-  const placeholder = input.photoUrl || "https://via.placeholder.com/400x300?text=BorrowBuddy";
+  const placeholder =
+    input.photoUrl || "https://via.placeholder.com/400x300?text=BorrowBuddy";
   const payload = {
     ownerId,
     title: input.title.trim(),
@@ -20,7 +29,7 @@ export async function createItem(ownerId, input) {
     city: input.city,
     status: "Available",
     isFree: true,
-    createdAt: serverTimestamp()
+    createdAt: serverTimestamp(),
   };
   await addDoc(collection(db, "items"), payload);
 }
@@ -29,8 +38,17 @@ export async function createItem(ownerId, input) {
 export async function getItemsByCity(city) {
   const itemsRef = collection(db, "items");
   const q = city
-    ? query(itemsRef, where("city", "==", city), where("status", "==", "Available"), orderBy("createdAt", "desc"))
-    : query(itemsRef, where("status", "==", "Available"), orderBy("createdAt", "desc"));
+    ? query(
+        itemsRef,
+        where("city", "==", city),
+        where("status", "==", "Available"),
+        orderBy("createdAt", "desc"),
+      )
+    : query(
+        itemsRef,
+        where("status", "==", "Available"),
+        orderBy("createdAt", "desc"),
+      );
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
@@ -45,7 +63,7 @@ export async function createBorrowRequest(borrowerId, params) {
     endDate: params.endDate,
     note: params.note || "",
     status: "Pending",
-    createdAt: serverTimestamp()
+    createdAt: serverTimestamp(),
   };
   await addDoc(collection(db, "borrowRequests"), payload);
 }

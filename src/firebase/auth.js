@@ -4,7 +4,7 @@ import {
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
   signOut,
-  updateProfile
+  updateProfile,
 } from "firebase/auth";
 import { doc, serverTimestamp, setDoc, getDoc } from "firebase/firestore";
 
@@ -27,7 +27,7 @@ export async function signUp(name, email, password) {
     email,
     city: null,
     initials: initialsFrom(name || email),
-    createdAt: serverTimestamp()
+    createdAt: serverTimestamp(),
   });
   return cred.user;
 }
@@ -43,7 +43,7 @@ export async function signIn(email, password) {
       email,
       city: null,
       initials: initialsFrom(cred.user.displayName || email),
-      createdAt: serverTimestamp()
+      createdAt: serverTimestamp(),
     });
   }
   return cred.user;

@@ -1,28 +1,31 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import { createBrowserRouter, RouterProvider, Link } from 'react-router-dom'
-import App from './App.jsx'
-import './index.css'
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { createBrowserRouter, RouterProvider, Link } from "react-router-dom";
+import App from "./App.jsx";
+import "./index.css";
+import Home from "./pages/home/Home.jsx";
 import Login from "./pages/Login.jsx";
 import Signup from "./pages/Signup.jsx";
-import ListItem from './pages/ListItem.jsx';
-
-const Browse = () => <div>Browse (todo)</div>
-//const Login = () => <div>Login (todo)</div>
-//const Signup = () => <div>Signup (todo)</div>
-// const ListItem = () => <div>List Item (todo)</div>
+import ListItem from "./pages/ListItem.jsx";
 
 const router = createBrowserRouter([
-    { path: '/', element: <App /> },
-    { path: '/browse', element: <Browse /> },
-    { path: '/login', element: <Login /> },
-    { path: '/signup', element: <Signup /> },
-    { path: '/list', element: <ListItem /> },
-    { path: '*', element: <div>Not Found <Link to="/browse">Go to Browse</Link></div> },
-])
+  { path: "/", element: <App /> },
+  { path: "/home", element: <Home /> },
+  { path: "/login", element: <Login /> },
+  { path: "/signup", element: <Signup /> },
+  { path: "/list", element: <ListItem /> },
+  {
+    path: "*",
+    element: (
+      <div>
+        Not Found <Link to="/home">Go to home</Link>
+      </div>
+    ),
+  },
+]);
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-    <React.StrictMode>
-        <RouterProvider router={router} />
-    </React.StrictMode>,
-)
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
+    <RouterProvider router={router} />
+  </React.StrictMode>,
+);
