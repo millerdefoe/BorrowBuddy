@@ -43,7 +43,7 @@ export default function Navbar() {
     </svg>
   );
   return (
-    <nav className="flex w-full flex-col p-2 md:flex-row md:items-center md:justify-between md:px-8 md:py-4">
+    <nav className="flex w-full flex-col p-2 md:flex-row md:items-center md:justify-between md:p-4">
       <div className="flex items-center justify-center p-4">
         <div className="flex gap-2">
           <Logo></Logo>
