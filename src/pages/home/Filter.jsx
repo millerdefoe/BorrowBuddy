@@ -44,7 +44,7 @@ export default function Filter() {
         <p>Price</p>
         <p className="ml-auto">$0-100</p>
       </div>
-      <Slider></Slider>
+      <Slider className={"cursor-pointer"}></Slider>
 
       <p className="font-semibold">Categories</p>
       <div className="grid gap-2">
