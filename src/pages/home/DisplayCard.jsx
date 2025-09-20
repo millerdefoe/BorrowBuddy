@@ -24,7 +24,7 @@ export default function DisplayCard({
     </svg>
   );
   return (
-    <div className="flex flex-col gap-2 rounded-md border-1 border-neutral-400 p-4 shadow-sm">
+    <div className="flex flex-col gap-2 rounded-md border-1 border-neutral-200 p-4 shadow-sm">
       <img
         src={image}
         className="max-h-[200px] max-w-[120px] self-center"
