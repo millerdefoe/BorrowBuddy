@@ -94,7 +94,7 @@ export default function Navbar() {
         </Link>
         <Link
           draggable={false}
-          className="flex items-center justify-center bg-green-600 py-1 !text-gray-50 transition hover:bg-green-700 active:bg-green-800 md:rounded-sm md:px-4 md:py-2"
+          className="flex max-w-24 items-center justify-center justify-self-center rounded-sm bg-green-600 px-4 py-2 !text-gray-50 transition hover:bg-green-700 active:bg-green-800"
           to="profile"
         >
           Profile
