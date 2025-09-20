@@ -4,7 +4,7 @@ import { Slider } from "@/components/ui/slider";
 
 export default function Filter() {
   return (
-    <div className="grid gap-4 rounded-md border-1 border-neutral-200 p-2 text-neutral-700 shadow-sm [&_button]:cursor-pointer">
+    <div className="grid gap-4 rounded-md border-1 border-neutral-200 p-4 text-neutral-700 shadow-sm [&_button]:cursor-pointer">
       <p className="font-semibold">Keywords</p>
       <div className="grid gap-2">
         <div className="flex items-start gap-2">
