@@ -4,6 +4,7 @@ export default function DisplayCard({
   image,
   alt,
   title,
+  desc,
   price = 0,
   hearted = false,
 }) {
@@ -24,22 +25,25 @@ export default function DisplayCard({
     </svg>
   );
   return (
-    <div className="flex flex-col gap-2 rounded-md border-1 border-neutral-200 p-4 shadow-sm">
+    <div className="flex flex-col gap-4 rounded-md border-1 border-neutral-200 p-4 shadow-sm">
       <img
         src={image}
-        className="max-h-[200px] max-w-[120px] self-center"
+        className="max-h-[150px] max-w-[200px] self-center"
         alt={alt}
       />
-      <div className="flex">
-        <p>{title}</p>
-        <button
-          className="ml-auto cursor-pointer transition"
-          onClick={() => setIsHearted(!isHearted)}
-        >
-          <HeartIcon></HeartIcon>
-        </button>
+      <div className="flex flex-col gap-1">
+        <div className="flex">
+          <p>{title}</p>
+          <button
+            className="ml-auto cursor-pointer transition"
+            onClick={() => setIsHearted(!isHearted)}
+          >
+            <HeartIcon></HeartIcon>
+          </button>
+        </div>
+        <p className="text-sm text-neutral-500">{desc}</p>
       </div>
-      <p>${price}</p>
+      <p className="self-end">${price}</p>
     </div>
   );
 }

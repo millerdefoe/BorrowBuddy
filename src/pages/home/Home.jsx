@@ -12,11 +12,31 @@ export default function Home() {
       <Filter></Filter>
       <Searchbar></Searchbar>
       <Sort></Sort>
-      <DisplayCard image="/img1.png" title="Blender"></DisplayCard>
-      <DisplayCard image="/img2.png" title="Lawn Mower"></DisplayCard>
-      <DisplayCard image="/img3.png" title="Vacuum Cleaner"></DisplayCard>
-      <DisplayCard image="/img4.png" title="Tent"></DisplayCard>
-      <DisplayCard image="/img5.png" title="Ski Boards"></DisplayCard>
+      <DisplayCard
+        desc="A versatile blender perfect for smoothies, soups, and sauces. Quick, easy, and efficient."
+        image="/img1.png"
+        title="Blender"
+      ></DisplayCard>
+      <DisplayCard
+        image="/img2.png"
+        title="Lawn Mower"
+        desc="Reliable lawn mower for maintaining a neat and healthy lawn with minimal effort."
+      ></DisplayCard>
+      <DisplayCard
+        image="/img3.png"
+        title="Vacuum Cleaner"
+        desc="High-suction vacuum cleaner to keep your floors and carpets spotless and dust-free."
+      ></DisplayCard>
+      <DisplayCard
+        image="/img4.png"
+        title="Tent"
+        desc="Durable and spacious tent ideal for camping trips, festivals, and outdoor adventures."
+      ></DisplayCard>
+      <DisplayCard
+        image="/img5.png"
+        title="Ski Boards"
+        desc="Lightweight and responsive ski boards designed for both beginners and seasoned skiers."
+      ></DisplayCard>
     </div>
   );
 }
