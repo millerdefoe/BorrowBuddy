@@ -52,7 +52,7 @@ export default function Navbar() {
 
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="ml-auto flex h-8 w-8 items-center justify-center p-1 md:hidden"
+          className="ml-auto flex h-8 w-8 cursor-pointer items-center justify-center rounded-sm p-1 hover:bg-gray-50 hover:outline-1 hover:outline-gray-300 active:bg-gray-100 md:hidden"
         >
           <BurgerIcon></BurgerIcon>
           <CloseIcon></CloseIcon>
