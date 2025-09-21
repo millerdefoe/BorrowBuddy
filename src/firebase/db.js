@@ -16,6 +16,48 @@ export async function updateUserCity(uid, city) {
   await setDoc(doc(db, "users", uid), { city }, { merge: true });
 }
 
+// Get user's city using Geolocation API
+function getCurrentPosition(options) {
+  return new Promise((resolve, reject) => {
+    if (!("geolocation" in navigator)) return reject(new Error("Geolocation not supported"));
+    navigator.geolocation.getCurrentPosition(resolve, reject, options);
+  });
+}
+
+// Save device coordinates to user profile
+export async function updateUserGeo(uid, { lat, lng, radiusKm = 5 }) {
+  await setDoc(
+    doc(db, "users", uid),
+    {
+      geo: { lat, lng, radiusKm, source: "browser" },
+      useDeviceLocation: true,
+      geoUpdatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+// Clear device-location preference (keep city/manual flow)
+export async function clearUserGeo(uid) {
+  await setDoc(
+    doc(db, "users", uid),
+    { useDeviceLocation: false },
+    { merge: true }
+  );
+}
+
+// One-shot: capture from browser and save to profile
+export async function captureAndSaveUserGeo(uid, radiusKm = 5) {
+  const pos = await getCurrentPosition({
+    enableHighAccuracy: true,
+    timeout: 10000,
+    maximumAge: 0,
+  });
+  const { latitude: lat, longitude: lng } = pos.coords;
+  await updateUserGeo(uid, { lat, lng, radiusKm });
+  return { lat, lng };
+}
+
 // Create an item
 export async function createItem(ownerId, input) {
   const placeholder =

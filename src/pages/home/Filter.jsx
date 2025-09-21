@@ -1,8 +1,12 @@
+import { useState } from "react";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
+//import { captureAndSaveUserGeo, clearUserGeo } from "@/src/firebase/db"; 
+//import { getAuth } from "firebase/auth";
 
-export default function Filter() {
+
+export default function Filter({ locChecked, radiusKm, setRadiusKm, onLocationToggle }) {
   return (
     <div className="grid w-full max-w-[370px] gap-4 self-center rounded-md border-1 border-neutral-200 p-4 text-neutral-700 shadow-sm lg:self-start [&_button]:cursor-pointer">
       <p className="font-semibold">Keywords</p>
@@ -18,15 +22,31 @@ export default function Filter() {
 
       <div className="grid gap-2">
         <div className="flex items-start gap-2">
-          <Checkbox id="location" />
+          <Checkbox
+            id="location"
+            checked={locChecked}
+            onCheckedChange={(checked) => onLocationToggle?.(!!checked)}
+          />
           <div className="grid gap-2">
             <Label htmlFor="location">Location</Label>
-            <p className="text-xs text-gray-400">
-              Find items available within 5-20 km of you
-            </p>
+            <p className="text-xs text-gray-400">Find items within {radiusKm} km of you</p>
           </div>
         </div>
       </div>
+
+      <div className="flex">
+        <p>Radius</p>
+        <p className="ml-auto">{radiusKm} km</p>
+      </div>
+      <Slider
+        className="cursor-pointer"
+        min={1}
+        max={20}
+        step={1}
+        value={[radiusKm]}
+        onValueChange={([v]) => setRadiusKm(v)}
+        disabled={!locChecked}
+      />
 
       <div className="grid gap-2">
         <div className="flex items-start gap-2">

@@ -7,6 +7,11 @@ export default function DisplayCard({
   desc,
   price = 0,
   hearted = false,
+  // Props for distance feature (testing)
+  showDistance = false,
+  userLoc = null,
+  lat,
+  lng,
 }) {
   const [isHearted, setIsHearted] = useState(hearted);
   const HeartIcon = () => (
@@ -24,6 +29,11 @@ export default function DisplayCard({
       />
     </svg>
   );
+  let distance = null;
+  if (showDistance && userLoc && lat && lng) {
+    distance = haversine(userLoc.lat, userLoc.lng, lat, lng).toFixed(1);
+  }
+
   return (
     <div className="flex max-w-[300px] cursor-pointer flex-col gap-4 rounded-md border-1 border-neutral-200 p-4 shadow-sm">
       <img
@@ -42,8 +52,23 @@ export default function DisplayCard({
           </button>
         </div>
         <p className="text-sm text-neutral-500">{desc}</p>
+        {distance && (
+          <p className="text-xs text-gray-500 mt-1">📍 {distance} km away</p>
+        )}
       </div>
       <p className="self-end">${price}</p>
     </div>
   );
+}
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) ** 2;
+  return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
