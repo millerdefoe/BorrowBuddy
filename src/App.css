@@ -1,16 +1,16 @@
-#root {
+/*#root {
     max-width: 1280px;
     margin: 0 auto;
     padding: 2rem;
     text-align: center;
-}
-
+}*/
+/*
 .logo {
     height: 6em;
     padding: 1.5em;
     will-change: filter;
     transition: filter 300ms;
-}
+}*/
 .logo:hover {
     filter: drop-shadow(0 0 2em #646cffaa);
 }
@@ -39,4 +39,18 @@
 
 .read-the-docs {
     color: #888;
+}
+
+#root {
+    max-width: none;       /* let pages control width */
+    margin: 0;             /* no auto centering here */
+    padding: 0;            /* remove global padding */
+    text-align: initial;   /* don't force center text */
+}
+
+/* Remove the Vite demo styles you don't use */
+.logo,
+.card,
+.read-the-docs {
+    display: none;
 }
