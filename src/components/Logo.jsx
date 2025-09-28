@@ -3,7 +3,7 @@ export default function Logo({ className }) {
   return (
     <div
       className={twMerge(
-        "rounded-lg bg-green-600 p-1.5 text-neutral-50",
+        "h-8 w-8 rounded-lg bg-green-600 p-1.5 text-neutral-50",
         className,
       )}
     >
