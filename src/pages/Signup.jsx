@@ -54,7 +54,7 @@ export default function Signup() {
         createdAt: serverTimestamp(),
       });
 
-      navigate("/browse");
+      navigate("/home");
     } catch (e) {
       setErr(friendlyError(e?.code, e?.message));
       toast.error("An error has occurred.", {
