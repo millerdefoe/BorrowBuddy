@@ -74,7 +74,7 @@ export default function Login() {
   };
 
   return (
-    <div className="grid justify-items-center gap-8 p-4">
+    <div className="grid justify-items-center gap-8 px-4 py-10">
       <div className="flex items-center gap-1">
         <Logo></Logo>
         <p className="text-3xl font-semibold">BorrowBuddy</p>
