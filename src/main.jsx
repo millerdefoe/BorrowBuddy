@@ -7,6 +7,7 @@ import Home from "./pages/home/Home.jsx";
 import Login from "./pages/Login.jsx";
 import Signup from "./pages/Signup.jsx";
 import ListItem from "./pages/ListItem.jsx";
+import { Toaster } from "@/components/ui/sonner";
 
 const router = createBrowserRouter([
   { path: "/", element: <App /> },
@@ -26,6 +27,7 @@ const router = createBrowserRouter([
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
+    <Toaster />
     <RouterProvider router={router} />
   </React.StrictMode>,
 );

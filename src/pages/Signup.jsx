@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label.jsx";
 import { Input } from "@/components/ui/input.jsx";
 import { Checkbox } from "@/components/ui/checkbox.jsx";
 import { Button } from "@/components/ui/button.jsx";
+import { toast } from "sonner";
 
 export default function Signup() {
   const [name, setName] = useState("");
@@ -56,6 +57,14 @@ export default function Signup() {
       navigate("/browse");
     } catch (e) {
       setErr(friendlyError(e?.code, e?.message));
+      toast.error("An error has occurred.", {
+        description: friendlyError(e?.code, e?.message),
+        style: {
+          backgroundColor: "#f87171",
+          color: "white",
+          border: "1px solid #dc2626",
+        },
+      });
     } finally {
       setLoading(false);
     }
@@ -68,8 +77,6 @@ export default function Signup() {
         <p className="text-3xl font-semibold">BorrowBuddy</p>
       </div>
       <div className="grid w-full gap-2">
-        {err && <div role="alert">{err}</div>}
-
         <form
           className="mx-auto grid w-full max-w-[500px] justify-items-center gap-4 rounded-md border-1 border-neutral-600 p-4 shadow-md md:gap-6"
           onSubmit={onSubmit}
