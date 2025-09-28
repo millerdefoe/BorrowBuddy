@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { getAuth } from "firebase/auth";
 import { captureAndSaveUserGeo, clearUserGeo } from "@/src/firebase/db";
+import { Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import Filter from "./Filter";
 import Searchbar from "./Searchbar";
@@ -83,7 +84,7 @@ export default function Home() {
     },
   ];
 
-  // 🔑 compute distances + filter by radius
+  // compute distances + filter by radius
   const visible = useMemo(() => {
     return items
       .map((it) => {
@@ -101,7 +102,7 @@ export default function Home() {
 
   return (
     <div className="grid gap-6 p-4">
-      <Navbar></Navbar>
+      <Navbar />
       <div className="flex flex-col lg:flex-row">
         <Filter
           locChecked={locChecked}
@@ -113,8 +114,15 @@ export default function Home() {
         />
         <div className="mt-6 flex w-full flex-col gap-6 lg:mt-0 lg:ml-12">
           <div className="flex flex-col gap-4">
-            <Searchbar></Searchbar>
-            <Sort></Sort>
+            <Searchbar />
+            <Sort />
+            {/* New button to go to Listings page */}
+            <Link
+              to="/listings"
+              className="rounded-md bg-blue-500 px-4 py-2 text-white hover:bg-blue-600 w-fit"
+            >
+              Go to My Listings
+            </Link>
           </div>
           <div className="grid grid-cols-[repeat(auto-fit,_minmax(250px,_1fr))] place-items-center gap-4">
             {visible.map((it, i) => (
@@ -153,4 +161,3 @@ function haversine(lat1, lon1, lat2, lon2) {
       Math.sin(dLon / 2) ** 2;
   return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
-

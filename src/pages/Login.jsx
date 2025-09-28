@@ -57,7 +57,7 @@ export default function Login() {
         });
       }
 
-      navigate("/browse");
+      navigate("/home");
     } catch (e) {
       setErr(friendlyError(e?.code, e?.message));
       toast.error("An error has occurred.", {

@@ -31,7 +31,7 @@ export default function ListItem() {
     try {
       await createItem(user.uid, form);
       alert("Item listed successfully!");
-      navigate("/browse");
+      navigate("/listings");
     } catch (err) {
       console.error("Error creating item:", err);
       alert("Failed to create item: " + err.message);
