@@ -1,19 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import Logo from "./Logo";
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
-  const Logo = () => (
-    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-600 p-1 text-neutral-50">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 576 512"
-        fill="currentColor"
-      >
-        <path d="M268.9 85.2L152.3 214.8c-4.6 5.1-4.4 13 .5 17.9 30.5 30.5 80 30.5 110.5 0l31.8-31.8c4.2-4.2 9.5-6.5 14.9-6.9 6.8-.6 13.8 1.7 19 6.9L505.6 376 576 320 576 32 464 96 440.2 80.1C424.4 69.6 405.9 64 386.9 64l-70.4 0c-1.1 0-2.3 0-3.4 .1-16.9 .9-32.8 8.5-44.2 21.1zM116.6 182.7L223.4 64 183.8 64c-25.5 0-49.9 10.1-67.9 28.1L112 96 0 32 0 320 156.4 450.3c23 19.2 52 29.7 81.9 29.7l15.7 0-7-7c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l41 41 9 0c19.1 0 37.8-4.3 54.8-12.3L359 441c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l32 32 17.5-17.5c8.9-8.9 11.5-21.8 7.6-33.1l-137.9-136.8-14.9 14.9c-49.3 49.3-129.1 49.3-178.4 0-23-23-23.9-59.9-2.2-84z" />
-      </svg>
-    </div>
-  );
 
   const BurgerIcon = () => (
     <svg
@@ -46,7 +36,7 @@ export default function Navbar() {
     <nav className="flex w-full flex-col p-2 md:flex-row md:items-center md:justify-between md:p-4">
       <div className="flex items-center justify-center p-4">
         <div className="flex gap-2">
-          <Logo></Logo>
+          <Logo className={"flex h-8 w-8 items-center justify-center"}></Logo>
           <p className="text-2xl font-semibold">BorrowBuddy</p>
         </div>
 
@@ -67,35 +57,35 @@ export default function Navbar() {
         <Link
           draggable={false}
           className="flex items-center justify-center py-1 transition hover:bg-gray-100 md:rounded-sm md:p-2"
-          to="home"
+          to="/home"
         >
           Home
         </Link>
         <Link
           draggable={false}
           className="flex items-center justify-center py-1 transition hover:bg-gray-100 md:rounded-sm md:p-2"
-          to="products"
+          to="/products"
         >
           Products
         </Link>
         <Link
           draggable={false}
           className="flex items-center justify-center py-1 transition hover:bg-gray-100 md:rounded-sm md:p-2"
-          to="favourites"
+          to="/favourites"
         >
           Favourites
         </Link>
         <Link
           draggable={false}
           className="flex items-center justify-center py-1 transition hover:bg-gray-100 md:rounded-sm md:p-2"
-          to="contact"
+          to="/contact"
         >
           Contact
         </Link>
         <Link
           draggable={false}
           className="flex max-w-24 items-center justify-center justify-self-center rounded-sm bg-green-600 px-4 py-2 !text-gray-50 transition hover:bg-green-700 active:bg-green-800"
-          to="profile"
+          to="/profile"
         >
           Profile
         </Link>
