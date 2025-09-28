@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input.jsx";
 import { Label } from "@/components/ui/label.jsx";
 import { Checkbox } from "@/components/ui/checkbox.jsx";
 import { Button } from "@/components/ui/button.jsx";
-import { LucideTypeOutline } from "lucide-react";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -156,7 +155,8 @@ export default function Login() {
           <Button
             type={"submit"}
             variant={"outline"}
-            className={`w-full cursor-pointer bg-green-500 font-semibold text-neutral-50 ${!agree ? "cursor-not-allowed opacity-50" : "hover:bg-green-600 hover:text-neutral-50 active:bg-green-700 active:text-neutral-50"}`}
+            disabled={!agree}
+            className={`w-full bg-green-500 font-semibold text-neutral-50 ${agree ? "cursor-pointer hover:bg-green-600 hover:text-neutral-50 active:bg-green-700 active:text-neutral-50" : ""}`}
           >
             {loading ? "Logging in…" : "Login"}
           </Button>
