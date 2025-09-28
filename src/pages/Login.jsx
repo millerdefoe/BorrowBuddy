@@ -71,11 +71,11 @@ export default function Login() {
         <Logo></Logo>
         <p className="text-3xl font-semibold">BorrowBuddy</p>
       </div>
-      <div className="grid gap-2">
+      <div className="grid w-full gap-2">
         {err && <div role="alert">{err}</div>}
 
         <form
-          className="grid justify-items-center gap-4 rounded-md border-1 border-neutral-600 p-4 shadow-md"
+          className="mx-auto grid w-full max-w-[500px] justify-items-center gap-4 rounded-md border-1 border-neutral-600 p-4 shadow-md md:gap-6"
           onSubmit={onSubmit}
         >
           <p className="text-xl">Sign in</p>
@@ -173,17 +173,27 @@ export default function Login() {
             </a>
           </div>
         </form>
-        <div className="my-4 flex items-center">
-          <div className="flex-1 border-t border-gray-300"></div>
-          <span className="px-4">New to BorrowBuddy?</span>
-          <div className="flex-1 border-t border-gray-300"></div>
+        <div className="mx-auto grid w-full max-w-[500px]">
+          <div className="my-4 flex items-center">
+            <div className="flex-1 border-t border-gray-300"></div>
+            <span className="px-4">New to BorrowBuddy?</span>
+            <div className="flex-1 border-t border-gray-300"></div>
+          </div>
+          <Button
+            type="button"
+            variant={"outline"}
+            className={"cursor-pointer"}
+          >
+            {" "}
+            <Link
+              to="/signup"
+              aria-label="Create an account"
+              className="w-full max-w-[400px] min-w-[200px]"
+            >
+              Create an account
+            </Link>
+          </Button>
         </div>
-        <Button type="button" variant={"outline"} className={"cursor-pointer"}>
-          {" "}
-          <Link to="/signup" aria-label="Create an account">
-            Create an account
-          </Link>
-        </Button>
       </div>
     </div>
   );
