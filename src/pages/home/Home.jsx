@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
 import { getAuth } from "firebase/auth";
-import { captureAndSaveUserGeo, clearUserGeo } from "@/src/firebase/db"; 
+import { captureAndSaveUserGeo, clearUserGeo } from "@/src/firebase/db";
 import Navbar from "../../components/Navbar";
-import { Slider } from "@/components/ui/slider";
 import Filter from "./Filter";
 import Searchbar from "./Searchbar";
 import Sort from "./Sort";
@@ -96,11 +95,10 @@ export default function Home() {
       })
       .filter((it) => {
         if (!locChecked || !userLoc) return true; // show all when filter off
-        return it.distanceKm <= radiusKm;         // only items within radius
+        return it.distanceKm <= radiusKm; // only items within radius
       });
   }, [items, locChecked, userLoc, radiusKm]);
-  
-  
+
   return (
     <div className="grid gap-6 p-4">
       <Navbar></Navbar>
@@ -155,3 +153,4 @@ function haversine(lat1, lon1, lat2, lon2) {
       Math.sin(dLon / 2) ** 2;
   return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
+
