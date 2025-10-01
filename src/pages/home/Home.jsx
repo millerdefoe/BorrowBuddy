@@ -48,6 +48,7 @@ export default function Home() {
 
   const items = [
     {
+      id: "item_blender",
       title: "Blender",
       desc: "A versatile blender perfect for smoothies, soups, and sauces. Quick, easy, and efficient.",
       image: "/img1.png",
@@ -55,6 +56,7 @@ export default function Home() {
       lng: 11.9746,
     },
     {
+      id: "item_lawnmower",
       title: "Lawn Mower",
       desc: "Reliable lawn mower for maintaining a neat and healthy lawn with minimal effort.",
       image: "/img2.png",
@@ -62,6 +64,7 @@ export default function Home() {
       lng: 12,
     },
     {
+      id: "item_vacuum",
       title: "Vacuum Cleaner",
       desc: "High-suction vacuum cleaner to keep your floors and carpets spotless and dust-free.",
       image: "/img3.png",
@@ -69,6 +72,7 @@ export default function Home() {
       lng: 12.02,
     },
     {
+      id: "item_tent",
       title: "Tent",
       desc: "Durable and spacious tent ideal for camping trips, festivals, and outdoor adventures.",
       image: "/img4.png",
@@ -76,6 +80,7 @@ export default function Home() {
       lng: 11.9,
     },
     {
+      id: "item_skiboards",
       title: "Ski Boards",
       desc: "Lightweight and responsive ski boards designed for both beginners and seasoned skiers.",
       image: "/img5.png",
@@ -125,9 +130,10 @@ export default function Home() {
             </Link>
           </div>
           <div className="grid grid-cols-[repeat(auto-fit,_minmax(250px,_1fr))] place-items-center gap-4">
-            {visible.map((it, i) => (
+            {visible.map((it) => (
               <DisplayCard
-                key={i}
+                id={it.id}
+                key={it.id}
                 image={it.image}
                 title={it.title}
                 desc={it.desc}

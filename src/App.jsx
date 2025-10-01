@@ -8,6 +8,7 @@ export default function App() {
         <Link to="/list">List an item</Link>
         <Link to="/login">Login</Link>
         <Link to="/signup">Sign up</Link>
+        <Link to="/favourites">Favourites</Link>
       </nav>
       <p>Replace these with Sprint 1.</p>
     </div>
