@@ -8,6 +8,7 @@ export default function App() {
             <nav style={{ display: 'flex', gap: 12 }}>
                 <Link to="/browse">Browse</Link>
                 <Link to="/list">List an item</Link>
+                <Link to="/forum">Forum</Link>
                 <Link to="/login">Login</Link>
                 <Link to="/signup">Sign up</Link>
             </nav>
