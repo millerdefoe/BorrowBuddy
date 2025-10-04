@@ -4,6 +4,14 @@
       "collectionGroup": "forumPosts",
       "queryScope": "COLLECTION",
       "fields": [
+        { "fieldPath": "likeCount", "order": "DESCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "forumPosts",
+      "queryScope": "COLLECTION",
+      "fields": [
         { "fieldPath": "city", "order": "ASCENDING" },
         { "fieldPath": "createdAt", "order": "DESCENDING" }
       ]
@@ -29,4 +37,3 @@
   ],
   "fieldOverrides": []
 }
-

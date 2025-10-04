@@ -1,44 +1,67 @@
 // src/pages/forum/Forum.jsx
 import { useEffect, useMemo, useState } from "react";
-import { auth, db } from "../../firebase/firebase";
+import { auth, db, storage } from "../../firebase/firebase";
 import {
     addDoc, collection, deleteDoc, doc, getDoc, getDocs,
     onSnapshot, orderBy, query, serverTimestamp, setDoc,
     updateDoc, increment
 } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
+/* -------------------------- helpers & base styles -------------------------- */
 function fmtTime(ts) {
     if (!ts?.toDate) return "";
     const diff = (Date.now() - ts.toDate().getTime()) / 1000;
     if (diff < 60) return "just now";
-    if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
     return ts.toDate().toLocaleString();
 }
+function initials(name = "User") {
+    return (name.trim().split(/\s+/).map(s => s[0]).join("").slice(0, 2) || "U").toUpperCase();
+}
 
-const inp = {
-    padding: 10, border: "1px solid var(--bb-line,#e5e7eb)", borderRadius: 10, background: "white", color: "#213547"
+const shell   = { maxWidth: 960, margin: "0 auto", padding: "24px 16px" };
+const card    = { background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, boxShadow: "0 1px 2px rgba(0,0,0,.04)" };
+const pad     = { padding: 16 };
+
+// Brand banner + text
+
+const brandBar  = {
+    background: "#fff",
+    color: "#111827",
+    padding: "18px 24px",
+    textAlign: "center",
+    borderBottom: "1px solid #e5e7eb"
 };
-const btn = {
-    padding: "10px 14px", borderRadius: 10, border: "1px solid var(--bb-line,#e5e7eb)", background: "white",
-    color: "#213547", fontWeight: 600, cursor: "pointer"
+const h1Black   = {
+    margin: 0,
+    fontSize: 42,
+    fontWeight: 800,
+    letterSpacing: "-.02em",
+    color: "#111827"
 };
-const chip = { padding: "6px 10px", borderRadius: 999, border: "1px solid var(--bb-line,#e5e7eb)", background: "white", color: "#213547", cursor: "pointer" };
+
+const sub       = { margin: "0", textAlign: "center", color: "#374151", lineHeight: 1.6 };
+
+const inp = { padding: 12, border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", color: "#111827" };
+const btn = { padding: "10px 16px", borderRadius: 12, border: "1px solid #0ea5e9", background: "#0ea5e9", color: "#fff", fontWeight: 700, cursor: "pointer" };
+const btnGhost = { ...btn, background: "#fff", color: "#111827", borderColor: "#e5e7eb" };
+const chip = { padding: "6px 12px", borderRadius: 999, border: "1px solid #e5e7eb", background: "#fff", color: "#111827", cursor: "pointer" };
 const chipDanger = { ...chip, borderColor: "crimson", color: "crimson" };
-const bodyText = { color: "#e5e7eb", lineHeight: 1.6 };
+const bodyText = { color: "#111827", lineHeight: 1.6 };
 
-// how far down the Ask card sits when sticky
-const ASK_STICKY_TOP = 200;      // increase to push further down
-const ASK_MARGIN_TOP = 32;       // margin when there ARE posts
-const ASK_EMPTY_MARGIN_TOP = 64; // margin when there are NO posts
-
+/* ---------------------------------- page ---------------------------------- */
 export default function Forum() {
     const [posts, setPosts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [err, setErr] = useState("");
-    const [sort, setSort] = useState("desc");
+    const [sort, setSort] = useState("desc"); // 'desc' | 'asc' | 'likes'
 
+    // Composer
     const [form, setForm] = useState({ authorName: "", city: "", title: "", body: "" });
+    const [file, setFile] = useState(null);
+    const [uploading, setUploading] = useState(false);
 
     useEffect(() => {
         const name = auth.currentUser?.displayName || "";
@@ -50,9 +73,14 @@ export default function Forum() {
         [form]
     );
 
+    // Live posts
     useEffect(() => {
         setLoading(true); setErr("");
-        const q = query(collection(db, "forumPosts"), orderBy("createdAt", sort === "desc" ? "desc" : "asc"));
+        const base = collection(db, "forumPosts");
+        const q =
+            sort === "likes"
+                ? query(base, orderBy("likeCount", "desc"), orderBy("createdAt", "desc"))
+                : query(base, orderBy("createdAt", sort === "desc" ? "desc" : "asc"));
         const unsub = onSnapshot(q, snap => {
             setPosts(snap.docs.map(d => ({ id: d.id, ...d.data() })));
             setLoading(false);
@@ -66,7 +94,7 @@ export default function Forum() {
         if (!user) { setErr("Please sign in to post."); return; }
 
         try {
-            await addDoc(collection(db, "forumPosts"), {
+            const docRef = await addDoc(collection(db, "forumPosts"), {
                 title: form.title.trim(),
                 body: form.body.trim(),
                 city: form.city.trim(),
@@ -74,9 +102,24 @@ export default function Forum() {
                 authorId: user.uid,
                 createdAt: serverTimestamp(),
                 likeCount: 0,
+                imageUrl: null,
             });
+
+            if (file) {
+                setUploading(true);
+                const storageRef = ref(storage, `forumUploads/${docRef.id}/${file.name}`);
+                await uploadBytes(storageRef, file);
+                const url = await getDownloadURL(storageRef);
+                await updateDoc(docRef, { imageUrl: url });
+                setUploading(false);
+            }
+
             setForm(f => ({ ...f, title: "", body: "" }));
-        } catch (e2) { setErr(e2?.message || String(e2)); }
+            setFile(null);
+        } catch (e2) {
+            setErr(e2?.message || String(e2));
+            setUploading(false);
+        }
     }
 
     async function toggleLike(postId) {
@@ -134,102 +177,82 @@ export default function Forum() {
         } catch (e) { setErr(e?.message || String(e)); }
     }
 
-    const empty = !loading && posts.length === 0;
-
     return (
-        <div
-            className="forum"
-            style={{
-                display: "grid",
-                gridTemplateColumns: "minmax(320px, 760px) 360px",
-                gap: 24,
-                padding: 16,
-                justifyContent: "center"
-            }}
-        >
-            {/* LEFT: posts */}
-            <section>
-                <header style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 12 }}>
-                    <h2 style={{ margin: 0 }}>Forum</h2>
-                    <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
-                        <label style={{ fontSize: 14, opacity: .8 }}>Sort:</label>
-                        <select value={sort} onChange={e => setSort(e.target.value)} style={{ ...inp, padding: 6 }}>
+        <div style={shell} className="forum">
+            {/* HERO (brand bar + readable text) */}
+            <div style={{ ...card, overflow: "hidden", marginBottom: 16 }}>
+                <div style={brandBar}>
+                    <h1 style={h1Black}>BorrowBuddy Community Forum</h1>
+                </div>
+                <div style={{ ...pad, textAlign: "center" }}>
+                    <p style={sub}>
+                        Can’t find what you want to borrow? Ask the community — someone nearby may have it and be
+                        happy to lend. Post your request below and others can like, comment, and reply.
+                    </p>
+                </div>
+            </div>
+
+            {/* COMPOSER */}
+            <div style={{ ...card, ...pad, marginBottom: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 8 }}>
+                    <div style={{ fontWeight: 700 }}>Create Post</div>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                        <span style={{ fontSize: 14, color: "#6b7280" }}>Sort:</span>
+                        <select value={sort} onChange={e => setSort(e.target.value)} style={{ ...inp, padding: 8 }}>
                             <option value="desc">Newest</option>
                             <option value="asc">Oldest</option>
+                            <option value="likes">Most liked</option>
                         </select>
                     </div>
-                </header>
-
-                {err && <p style={{ color: "crimson" }}>{err}</p>}
-                {loading && <p style={bodyText}>Loading posts…</p>}
-                {empty && <p style={bodyText}>No posts yet. Use “Ask in forum” →</p>}
-
-                <div style={{ display: "grid", gap: 12 }}>
-                    {posts.map(post => (
-                        <PostCard
-                            key={post.id}
-                            post={post}
-                            onLike={() => toggleLike(post.id)}
-                            onDelete={() => deletePost(post)}
-                            onAddComment={addComment}
-                        />
-                    ))}
                 </div>
-            </section>
 
-            {/* RIGHT: Ask in forum */}
-            <aside>
-                <div
-                    style={{
-                        position: empty ? "static" : "sticky",
-                        top: empty ? undefined : ASK_STICKY_TOP,
-                        marginTop: empty ? ASK_EMPTY_MARGIN_TOP : ASK_MARGIN_TOP,
-                        border: "1px solid var(--bb-line,#e5e7eb)",
-                        borderRadius: 12,
-                        padding: 16,
-                        background: "var(--bb-card,#fff)"
-                    }}
-                >
-                    {/* force dark heading here so it's not white */}
-                    <h3 style={{ marginTop: 0, color: "#111827" }}>Ask in forum</h3>
-                    <form onSubmit={handleSubmit} style={{ display: "grid", gap: 8 }}>
-                        <input
-                            placeholder="Your name"
-                            value={form.authorName}
-                            onChange={e => setForm(f => ({ ...f, authorName: e.target.value }))}
-                            required
-                            style={inp}
-                        />
-                        <input
-                            placeholder="City (e.g., Gothenburg)"
-                            value={form.city}
-                            onChange={e => setForm(f => ({ ...f, city: e.target.value }))}
-                            required
-                            style={inp}
-                        />
-                        <input
-                            placeholder="Title"
-                            value={form.title}
-                            onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-                            required
-                            style={inp}
-                        />
-                        <textarea
-                            placeholder="What do you want to post?"
-                            value={form.body}
-                            onChange={e => setForm(f => ({ ...f, body: e.target.value }))}
-                            required
-                            rows={5}
-                            style={{ ...inp, resize: "vertical" }}
-                        />
-                        <button type="submit" disabled={!canSubmit} style={btn}>Submit</button>
-                    </form>
-                </div>
-            </aside>
+                <form onSubmit={handleSubmit} style={{ display: "grid", gap: 10 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                        <input placeholder="Your name" value={form.authorName}
+                               onChange={e => setForm(f => ({ ...f, authorName: e.target.value }))} required style={inp} />
+                        <input placeholder="City (e.g., Gothenburg)" value={form.city}
+                               onChange={e => setForm(f => ({ ...f, city: e.target.value }))} required style={inp} />
+                    </div>
+                    <input placeholder="Title" value={form.title}
+                           onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required style={inp} />
+                    <textarea placeholder="What do you want to borrow or ask?"
+                              value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))}
+                              rows={4} required style={{ ...inp, resize: "vertical" }} />
+                    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                        <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+                        {file && <span style={{ fontSize: 12, color: "#6b7280" }}>{file.name}</span>}
+                        <div style={{ flex: 1 }} />
+                        <button type="button"
+                                onClick={() => { setForm(f => ({ ...f, title: "", body: "" })); setFile(null); }}
+                                style={btnGhost}>Clear</button>
+                        <button type="submit" disabled={!canSubmit || uploading} style={btn}>
+                            {uploading ? "Posting…" : "Post"}
+                        </button>
+                    </div>
+                </form>
+                {err && <p style={{ color: "crimson", marginTop: 8 }}>{err}</p>}
+            </div>
+
+            {/* FEED */}
+            {loading && <div style={{ ...card, ...pad }}>Loading posts…</div>}
+            {!loading && posts.length === 0 && (<div style={{ ...card, ...pad }}>No posts yet — be the first to ask!</div>)}
+
+            <div style={{ display: "grid", gap: 12 }}>
+                {posts.map(post => (
+                    <PostCard
+                        key={post.id}
+                        post={post}
+                        onLike={() => toggleLike(post.id)}
+                        onDelete={() => deletePost(post)}
+                        onAddComment={addComment}
+                    />
+                ))}
+            </div>
         </div>
     );
 }
 
+/* ------------------------------ post + thread ------------------------------ */
 function PostCard({ post, onLike, onDelete, onAddComment }) {
     const [open, setOpen] = useState(false);
     const [comments, setComments] = useState([]);
@@ -255,23 +278,43 @@ function PostCard({ post, onLike, onDelete, onAddComment }) {
     const mine = auth.currentUser && post.authorId === auth.currentUser.uid;
 
     return (
-        <article style={{ border: "1px solid var(--bb-line,#e5e7eb)", borderRadius: 12, padding: 16, background: "rgba(255,255,255,.04)" }}>
-            <header style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-                <div>
-                    <h4 style={{ margin: "0 0 4px" }}>{post.title}</h4>
-                    <div style={{ fontSize: 12, opacity: .8 }}>
-                        by <b>{post.authorName || "User"}</b> · {post.city || "—"} · {fmtTime(post.createdAt)}
+        <article style={{ ...card, ...pad }}>
+            {/* header */}
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                <div style={{ display: "flex", gap: 12 }}>
+                    <div style={{
+                        width: 40, height: 40, borderRadius: "50%", background: "#e5e7eb",
+                        display: "grid", placeItems: "center", fontWeight: 700
+                    }}>
+                        {initials(post.authorName)}
+                    </div>
+                    <div>
+                        {/* Author bigger, meta underneath */}
+                        <div style={{ fontWeight: 800, fontSize: 16, color: "#111827", lineHeight: 1.2 }}>
+                            {post.authorName || "User"}
+                        </div>
+                        <div style={{ fontSize: 12, color: "#6b7280" }}>
+                            {post.city || "—"} · {fmtTime(post.createdAt)}
+                        </div>
                     </div>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
                     <button onClick={onLike} title="Like" style={chip}>👍 {post.likeCount || 0}</button>
                     {mine && <button onClick={onDelete} title="Delete my post" style={chipDanger}>Delete</button>}
                 </div>
-            </header>
+            </div>
 
-            <p style={{ marginTop: 12, whiteSpace: "pre-line", ...bodyText }}>{post.body}</p>
+            {/* body */}
+            <h3 style={{ margin: "12px 0 6px", color: "#111827" }}>{post.title}</h3>
+            <div style={bodyText}>{post.body}</div>
+            {post.imageUrl && (
+                <div style={{ marginTop: 12 }}>
+                    <img src={post.imageUrl} alt="" style={{ width: "100%", borderRadius: 12, border: "1px solid #e5e7eb" }} loading="lazy" />
+                </div>
+            )}
 
-            <div style={{ marginTop: 8 }}>
+            {/* comments toggle */}
+            <div style={{ marginTop: 12 }}>
                 <button onClick={() => setOpen(v => !v)} style={chip}>
                     {open ? "Hide comments" : `Comments (${comments.length})`}
                 </button>
@@ -279,7 +322,7 @@ function PostCard({ post, onLike, onDelete, onAddComment }) {
 
             {open && (
                 <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
-                    {comments.length === 0 && <div style={{ fontSize: 14, opacity: .8 }}>No comments yet.</div>}
+                    {comments.length === 0 && <div style={{ fontSize: 14, color: "#6b7280" }}>No comments yet.</div>}
                     {comments.map(c => (
                         <CommentThread key={c.id} postId={post.id} comment={c} />
                     ))}
@@ -299,7 +342,7 @@ function PostCard({ post, onLike, onDelete, onAddComment }) {
                             required
                             style={{ ...inp, resize: "vertical" }}
                         />
-                        <button type="submit" style={btn} disabled={adding}>{adding ? "Posting…" : "Post comment"}</button>
+                        <button type="submit" style={btn} disabled={adding}>{adding ? "Posting…" : "Comment"}</button>
                     </form>
                 </div>
             )}
@@ -335,16 +378,15 @@ function CommentThread({ postId, comment }) {
             authorId: user?.uid,
             createdAt: serverTimestamp(),
         });
-        setText("");
-        setBusy(false);
+        setText(""); setBusy(false);
     }
 
     return (
-        <div style={{ border: "1px solid var(--bb-line,#e5e7eb)", borderRadius: 10, padding: 10, background: "rgba(255,255,255,.03)" }}>
-            <div style={{ fontSize: 12, opacity: .8, marginBottom: 6 }}>
-                <b>{comment.authorName || "User"}</b> · {fmtTime(comment.createdAt)}
+        <div style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: 10, background: "#fafafa" }}>
+            <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 6 }}>
+                <b style={{ color: "#111827" }}>{comment.authorName || "User"}</b> · {fmtTime(comment.createdAt)}
             </div>
-            <div style={{ marginBottom: 8, ...bodyText }}>{comment.body}</div>
+            <div style={{ marginBottom: 8, color: "#111827" }}>{comment.body}</div>
 
             <div style={{ display: "flex", gap: 8 }}>
                 <button style={chip} onClick={() => setShowReplies(v => !v)}>
@@ -354,20 +396,20 @@ function CommentThread({ postId, comment }) {
 
             {showReplies && (
                 <div style={{ marginTop: 8, display: "grid", gap: 8 }}>
-                    {replies.length === 0 && <div style={{ fontSize: 13, opacity: .8 }}>No replies yet.</div>}
+                    {replies.length === 0 && <div style={{ fontSize: 13, color: "#6b7280" }}>No replies yet.</div>}
                     {replies.map(r => (
-                        <div key={r.id} style={{ border: "1px dashed var(--bb-line,#e5e7eb)", borderRadius: 8, padding: 8 }}>
-                            <div style={{ fontSize: 12, opacity: .8, marginBottom: 4 }}>
-                                <b>{r.authorName || "User"}</b> · {fmtTime(r.createdAt)}
+                        <div key={r.id} style={{ border: "1px dashed #e5e7eb", borderRadius: 8, padding: 8, background: "#fff" }}>
+                            <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 4 }}>
+                                <b style={{ color: "#111827" }}>{r.authorName || "User"}</b> · {fmtTime(r.createdAt)}
                             </div>
-                            <div style={bodyText}>{r.body}</div>
+                            <div style={{ color: "#111827" }}>{r.body}</div>
                         </div>
                     ))}
 
                     <form onSubmit={submitReply} style={{ display: "grid", gap: 6 }}>
                         <input placeholder="Your name (optional)" value={name} onChange={e => setName(e.target.value)} style={inp} />
                         <textarea placeholder="Write a reply…" value={text} onChange={e => setText(e.target.value)} rows={2} required style={{ ...inp, resize: "vertical" }} />
-                        <button type="submit" style={btn} disabled={busy}>{busy ? "Posting…" : "Post reply"}</button>
+                        <button type="submit" style={btn} disabled={busy}>{busy ? "Posting…" : "Reply"}</button>
                     </form>
                 </div>
             )}

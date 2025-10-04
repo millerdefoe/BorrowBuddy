@@ -1,5 +1,5 @@
 // src/firebase/firebase.js
-// Firebase core + providers + Firestore helpers
+// Firebase core + providers + Firestore + Storage helpers
 import { initializeApp } from "firebase/app";
 import {
   getAuth,
@@ -16,6 +16,10 @@ import {
   setDoc,
   serverTimestamp,
 } from "firebase/firestore";
+import {
+  getStorage,
+  connectStorageEmulator,
+} from "firebase/storage";
 
 /* --------------------------------------------------------------------------
    1) App config (Vite env variables)
@@ -23,12 +27,12 @@ import {
      VITE_FIREBASE_API_KEY=...
      VITE_FIREBASE_AUTH_DOMAIN=...
      VITE_FIREBASE_PROJECT_ID=...
-     VITE_FIREBASE_STORAGE_BUCKET=...
+     VITE_FIREBASE_STORAGE_BUCKET=...   <-- REQUIRED for Storage
      VITE_FIREBASE_MESSAGING_SENDER_ID=...
      VITE_FIREBASE_APP_ID=...
-     // Toggle the local emulators:
+     // Toggle local emulators (Auth/Firestore/Storage):
      // VITE_USE_AUTH_EMULATOR=1  -> use emulators
-     // VITE_USE_AUTH_EMULATOR=0  -> real Google/Facebook consent
+     // VITE_USE_AUTH_EMULATOR=0  -> use real services
 -------------------------------------------------------------------------- */
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -39,27 +43,36 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-// Initialize
+// Initialize core SDKs
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+export const storage = getStorage(app); // <-- Storage enabled & exported
 
 /* --------------------------------------------------------------------------
    2) Emulator toggle (env-flag based)
-   Use VITE_USE_AUTH_EMULATOR=1 to route auth/firestore to local emulators.
-   With =0 (or unset), you’ll get REAL Google/Facebook consent popups.
+   With VITE_USE_AUTH_EMULATOR=1 we route Auth, Firestore, and Storage to
+   localhost emulators (default ports: 9099, 8080, 9199).
 -------------------------------------------------------------------------- */
 const USE_AUTH_EMULATOR = import.meta.env.VITE_USE_AUTH_EMULATOR === "1";
 if (USE_AUTH_EMULATOR) {
   try { connectAuthEmulator(auth, "http://127.0.0.1:9099"); } catch {}
   try { connectFirestoreEmulator(db, "127.0.0.1", 8080); } catch {}
+  try { connectStorageEmulator(storage, "127.0.0.1", 9199); } catch {}
 }
 
 /* --------------------------------------------------------------------------
    3) Minimal user bootstrap in Firestore (safe no-op if already exists)
 -------------------------------------------------------------------------- */
 function initialsFrom(src = "U") {
-  return (src.split(" ").filter(Boolean).map(s => s[0]).join("").slice(0, 2) || "U").toUpperCase();
+  return (
+      src
+          .split(" ")
+          .filter(Boolean)
+          .map((s) => s[0])
+          .join("")
+          .slice(0, 2) || "U"
+  ).toUpperCase();
 }
 
 async function ensureUserDoc(user) {
@@ -85,12 +98,9 @@ async function ensureUserDoc(user) {
 
 /* --------------------------------------------------------------------------
    4) Social sign-in helpers (used by Login/Signup)
-   - First time with REAL providers => consent popup/chooser.
-   - In emulator mode => the emulator IDP widget (with "Add new account").
 -------------------------------------------------------------------------- */
 export async function signInWithGoogle() {
   const provider = new GoogleAuthProvider();
-  // Show chooser each time in dev for clarity; remove if undesired.
   provider.setCustomParameters({ prompt: "select_account" });
   const res = await signInWithPopup(auth, provider);
   await ensureUserDoc(res.user);

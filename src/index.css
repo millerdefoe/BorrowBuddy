@@ -62,15 +62,4 @@ button {
     }
     body { background: #ffffff; color: #213547; }
 }
-/* Forum readability tweaks */
-.forum h2, .forum h4 { color: #f3f4f6; }     /* remove h3 so the aside is dark */
-.forum aside h3 { color: #111827 !important; }
-
-
-/* Input placeholder color (scoped to the forum) */
-.forum input::placeholder,
-.forum textarea::placeholder {
-    color: #6b7280;     /* gray-500 */
-    opacity: 1;
-}
 
