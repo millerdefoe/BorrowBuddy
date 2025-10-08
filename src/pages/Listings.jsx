@@ -34,9 +34,7 @@ export default function Listings() {
     fetchListings();
   }, []);
 
-  if (loading) {
-    return <p className="p-6">Loading your listings...</p>;
-  }
+  if (loading) return <p className="p-6">Loading your listings...</p>;
 
   return (
     <div className="p-6">
@@ -51,12 +49,27 @@ export default function Listings() {
               key={item.id}
               className="rounded-md border border-gray-300 p-4 shadow-sm"
             >
-              <img
-                src={item.photoUrl || "https://via.placeholder.com/200"}
-                alt={item.title}
-                className="mb-2 h-40 w-full object-cover rounded"
-              />
-              <h3 className="text-lg font-semibold">{item.title}</h3>
+              {/* Display first image or a placeholder */}
+              {Array.isArray(item.photoUrls) && item.photoUrls.length > 0 ? (
+                <div className="flex overflow-x-auto gap-2">
+                  {item.photoUrls.map((url, i) => (
+                    <img
+                      key={i}
+                      src={url}
+                      alt={item.title}
+                      className="h-40 w-40 object-cover rounded"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <img
+                  src="https://via.placeholder.com/200"
+                  alt={item.title}
+                  className="mb-2 h-40 w-full object-cover rounded"
+                />
+              )}
+
+              <h3 className="text-lg font-semibold mt-2">{item.title}</h3>
               <p className="text-sm text-gray-600">
                 {item.shortDescription || "No description provided."}
               </p>
@@ -75,8 +88,6 @@ export default function Listings() {
         >
           List a New Item
         </Link>
-
-        {/* Back to Home button */}
         <Link
           to="/home"
           className="rounded-md bg-gray-500 px-4 py-2 text-white hover:bg-gray-600"

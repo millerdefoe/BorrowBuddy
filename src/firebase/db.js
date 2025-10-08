@@ -1,4 +1,4 @@
-import { db } from "./firebase";
+import { db, storage } from "./firebase";
 import {
   collection,
   addDoc,
@@ -10,6 +10,11 @@ import {
   doc,
   setDoc,
 } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage"; // 👈 for file uploads
+
+// -----------------------------------------------------------------------------
+// USER LOCATION FUNCTIONS
+// -----------------------------------------------------------------------------
 
 // Save user's city
 export async function updateUserCity(uid, city) {
@@ -19,7 +24,8 @@ export async function updateUserCity(uid, city) {
 // Get user's city using Geolocation API
 function getCurrentPosition(options) {
   return new Promise((resolve, reject) => {
-    if (!("geolocation" in navigator)) return reject(new Error("Geolocation not supported"));
+    if (!("geolocation" in navigator))
+      return reject(new Error("Geolocation not supported"));
     navigator.geolocation.getCurrentPosition(resolve, reject, options);
   });
 }
@@ -58,25 +64,44 @@ export async function captureAndSaveUserGeo(uid, radiusKm = 5) {
   return { lat, lng };
 }
 
-// Create an item
+// -----------------------------------------------------------------------------
+// ITEM FUNCTIONS
+// -----------------------------------------------------------------------------
+
+// Create a new item (with image uploads)
 export async function createItem(ownerId, input) {
-  const placeholder =
-    input.photoUrl || "https://via.placeholder.com/400x300?text=BorrowBuddy";
+  const imageFiles = input.images || [];
+  const photoUrls = [];
+
+  // Upload images to Firebase Storage
+  for (const file of imageFiles) {
+    const storageRef = ref(storage, `items/${ownerId}/${Date.now()}_${file.name}`);
+    await uploadBytes(storageRef, file);
+    const url = await getDownloadURL(storageRef);
+    photoUrls.push(url);
+  }
+
+  // If no uploaded images, use placeholder
+  if (photoUrls.length === 0) {
+    photoUrls.push("https://via.placeholder.com/400x300?text=BorrowBuddy");
+  }
+
   const payload = {
     ownerId,
     title: input.title.trim(),
     shortDescription: input.shortDescription.trim(),
     category: input.category || "General",
-    photoUrl: placeholder,
+    photoUrls, // 👈 now supports multiple photos
     city: input.city,
     status: "Available",
     isFree: true,
     createdAt: serverTimestamp(),
   };
+
   await addDoc(collection(db, "items"), payload);
 }
 
-// Browse items
+// Fetch items by city (for browsing)
 export async function getItemsByCity(city) {
   const itemsRef = collection(db, "items");
   const q = city
@@ -84,18 +109,23 @@ export async function getItemsByCity(city) {
         itemsRef,
         where("city", "==", city),
         where("status", "==", "Available"),
-        orderBy("createdAt", "desc"),
+        orderBy("createdAt", "desc")
       )
     : query(
         itemsRef,
         where("status", "==", "Available"),
-        orderBy("createdAt", "desc"),
+        orderBy("createdAt", "desc")
       );
+
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-// Create borrow request
+// -----------------------------------------------------------------------------
+// BORROW REQUEST FUNCTIONS
+// -----------------------------------------------------------------------------
+
+// Create a borrow request
 export async function createBorrowRequest(borrowerId, params) {
   const payload = {
     itemId: params.itemId,

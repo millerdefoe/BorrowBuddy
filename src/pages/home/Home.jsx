@@ -1,6 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getAuth } from "firebase/auth";
-import { captureAndSaveUserGeo, clearUserGeo } from "@/src/firebase/db";
+import {
+  captureAndSaveUserGeo,
+  clearUserGeo,
+  getItemsByCity,
+} from "@/src/firebase/db";
 import { Link } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import Filter from "./Filter";
@@ -14,7 +18,38 @@ export default function Home() {
   const [userLoc, setUserLoc] = useState(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
+  const [items, setItems] = useState([]);
+  const [isLoadingItems, setIsLoadingItems] = useState(true);
 
+  // -------------------------------
+  // Fetch items from Firestore
+  // -------------------------------
+  useEffect(() => {
+    async function loadItems() {
+      try {
+        setIsLoadingItems(true);
+        const user = getAuth().currentUser;
+        if (!user) {
+          console.warn("No user logged in; fetching all available items.");
+        }
+
+        // For now, fetch all available items (or filter by city if needed)
+        const results = await getItemsByCity();
+        setItems(results);
+      } catch (e) {
+        console.error("Error loading items:", e);
+        setErr("Failed to load items. Please try again.");
+      } finally {
+        setIsLoadingItems(false);
+      }
+    }
+
+    loadItems();
+  }, []);
+
+  // -------------------------------
+  // Handle location toggling
+  // -------------------------------
   async function onToggleLocation(checked) {
     setErr("");
     setLocChecked(!!checked);
@@ -46,60 +81,28 @@ export default function Home() {
     }
   }
 
-  const items = [
-    {
-      title: "Blender",
-      desc: "A versatile blender perfect for smoothies, soups, and sauces. Quick, easy, and efficient.",
-      image: "/img1.png",
-      lat: 57.7089,
-      lng: 11.9746,
-    },
-    {
-      title: "Lawn Mower",
-      desc: "Reliable lawn mower for maintaining a neat and healthy lawn with minimal effort.",
-      image: "/img2.png",
-      lat: 57.72,
-      lng: 12,
-    },
-    {
-      title: "Vacuum Cleaner",
-      desc: "High-suction vacuum cleaner to keep your floors and carpets spotless and dust-free.",
-      image: "/img3.png",
-      lat: 57.65,
-      lng: 12.02,
-    },
-    {
-      title: "Tent",
-      desc: "Durable and spacious tent ideal for camping trips, festivals, and outdoor adventures.",
-      image: "/img4.png",
-      lat: 57.75,
-      lng: 11.9,
-    },
-    {
-      title: "Ski Boards",
-      desc: "Lightweight and responsive ski boards designed for both beginners and seasoned skiers.",
-      image: "/img5.png",
-      lat: 57.8,
-      lng: 11.95,
-    },
-  ];
-
-  // compute distances + filter by radius
+  // -------------------------------
+  // Filter visible items by radius
+  // -------------------------------
   const visible = useMemo(() => {
     return items
       .map((it) => {
+        // Only compute distance if item has geo info (optional future feature)
         const d =
-          locChecked && userLoc
-            ? haversine(userLoc.lat, userLoc.lng, it.lat, it.lng)
+          locChecked && userLoc && it.geo
+            ? haversine(userLoc.lat, userLoc.lng, it.geo.lat, it.geo.lng)
             : null;
         return { ...it, distanceKm: d };
       })
       .filter((it) => {
-        if (!locChecked || !userLoc) return true; // show all when filter off
-        return it.distanceKm <= radiusKm; // only items within radius
+        if (!locChecked || !userLoc) return true;
+        return it.distanceKm <= radiusKm;
       });
   }, [items, locChecked, userLoc, radiusKm]);
 
+  // -------------------------------
+  // UI
+  // -------------------------------
   return (
     <div className="grid gap-6 p-4">
       <Navbar />
@@ -112,11 +115,11 @@ export default function Home() {
           loading={loading}
           err={err}
         />
+
         <div className="mt-6 flex w-full flex-col gap-6 lg:mt-0 lg:ml-12">
           <div className="flex flex-col gap-4">
             <Searchbar />
             <Sort />
-            {/* New button to go to Listings page */}
             <Link
               to="/listings"
               className="rounded-md bg-blue-500 px-4 py-2 text-white hover:bg-blue-600 w-fit"
@@ -124,32 +127,43 @@ export default function Home() {
               Go to My Listings
             </Link>
           </div>
-          <div className="grid grid-cols-[repeat(auto-fit,_minmax(250px,_1fr))] place-items-center gap-4">
-            {visible.map((it, i) => (
-              <DisplayCard
-                key={i}
-                image={it.image}
-                title={it.title}
-                desc={it.desc}
-                lat={it.lat}
-                lng={it.lng}
-                showDistance={locChecked}
-                userLoc={userLoc}
-              />
-            ))}
-            {locChecked && userLoc && visible.length === 0 && (
-              <p className="text-sm text-gray-500">
-                No items within {radiusKm} km of your location.
-              </p>
-            )}
-          </div>
+
+          {isLoadingItems ? (
+            <p className="text-gray-600 text-sm mt-6">Loading items...</p>
+          ) : visible.length === 0 ? (
+            <p className="text-gray-500 text-sm mt-6">
+              No items available at the moment.
+            </p>
+          ) : (
+            <div className="grid grid-cols-[repeat(auto-fit,_minmax(250px,_1fr))] gap-4 items-start">
+              {visible.map((it) => (
+                <DisplayCard
+                  key={it.id}
+                  image={
+                    Array.isArray(it.photoUrls)
+                      ? it.photoUrls[0]
+                      : it.photoUrl ||
+                        "https://via.placeholder.com/400x300?text=No+Image"
+                  }
+                  title={it.title}
+                  desc={it.shortDescription}
+                  city={it.city}
+                  showDistance={locChecked}
+                  distanceKm={it.distanceKm}
+                  userLoc={userLoc}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-// Haversine formula to calculate distance between two lat/lng points in km
+// -------------------------------
+// Helper: Haversine formula (km)
+// -------------------------------
 function haversine(lat1, lon1, lat2, lon2) {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
