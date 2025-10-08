@@ -126,6 +126,12 @@ export default function Home() {
             >
               Go to My Listings
             </Link>
+             <Link
+              to="/requests"
+              className="rounded-md bg-green-500 px-4 py-2 text-white hover:bg-green-600 w-fit"
+            >
+              View My Requests
+            </Link>
           </div>
 
           {isLoadingItems ? (
@@ -139,18 +145,13 @@ export default function Home() {
               {visible.map((it) => (
                 <DisplayCard
                   key={it.id}
-                  image={
-                    Array.isArray(it.photoUrls)
-                      ? it.photoUrls[0]
-                      : it.photoUrl ||
-                        "https://via.placeholder.com/400x300?text=No+Image"
-                  }
+                  itemId={it.id}
+                  ownerId={it.ownerId}
+                  ownerName={it.ownerName || "Lender"}
+                  ownerEmail={it.ownerEmail}
+                  image={Array.isArray(it.photoUrls) ? it.photoUrls[0] : it.photoUrl}
                   title={it.title}
                   desc={it.shortDescription}
-                  city={it.city}
-                  showDistance={locChecked}
-                  distanceKm={it.distanceKm}
-                  userLoc={userLoc}
                 />
               ))}
             </div>

@@ -7,10 +7,12 @@ import {
   where,
   orderBy,
   getDocs,
+  getDoc,
   doc,
   setDoc,
+  updateDoc,
 } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage"; // 👈 for file uploads
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage"; 
 
 // -----------------------------------------------------------------------------
 // USER LOCATION FUNCTIONS
@@ -88,10 +90,11 @@ export async function createItem(ownerId, input) {
 
   const payload = {
     ownerId,
+    ownerEmail: input.ownerEmail,
     title: input.title.trim(),
     shortDescription: input.shortDescription.trim(),
     category: input.category || "General",
-    photoUrls, // 👈 now supports multiple photos
+    photoUrls, 
     city: input.city,
     status: "Available",
     isFree: true,
@@ -130,12 +133,63 @@ export async function createBorrowRequest(borrowerId, params) {
   const payload = {
     itemId: params.itemId,
     borrowerId,
+    borrowerEmail: params.borrowerEmail,
     ownerId: params.ownerId,
-    startDate: params.startDate,
-    endDate: params.endDate,
     note: params.note || "",
     status: "Pending",
     createdAt: serverTimestamp(),
   };
   await addDoc(collection(db, "borrowRequests"), payload);
+}
+
+// Fetch all requests made by a borrower
+export async function getBorrowRequestsByBorrower(borrowerId) {
+  const q = query(
+    collection(db, "borrowRequests"),
+    where("borrowerId", "==", borrowerId)
+  );
+  const snap = await getDocs(q);
+
+  const requests = await Promise.all(
+    snap.docs.map(async (d) => {
+      const data = d.data();
+      let itemPhotoUrls = [];
+
+      // Fetch linked item to get its photoUrls
+      try {
+        const itemDoc = await getDoc(doc(db, "items", data.itemId));
+        if (itemDoc.exists()) {
+          const itemData = itemDoc.data();
+          itemPhotoUrls = itemData.photoUrls || [];
+        }
+      } catch (err) {
+        console.error("Error fetching item photos:", err);
+      }
+
+      return { id: d.id, ...data, photoUrls: itemPhotoUrls };
+    })
+  );
+
+  return requests;
+}
+
+// Fetch all requests for items owned by a lender
+export async function getBorrowRequestsByOwner(ownerId) {
+  const q = query(
+    collection(db, "borrowRequests"),
+    where("ownerId", "==", ownerId),
+    orderBy("createdAt", "desc")
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+// Update request status (Accept / Deny)
+export async function updateBorrowRequestStatus(requestId, status, extraData = {}) {
+  const ref = doc(db, "borrowRequests", requestId);
+  await updateDoc(ref, {
+    status,
+    ...extraData,
+    updatedAt: serverTimestamp(),
+  });
 }

@@ -7,6 +7,7 @@ import Login from "./pages/Login.jsx";
 import Signup from "./pages/Signup.jsx";
 import ListItem from "./pages/ListItem.jsx";
 import Listings from "./pages/Listings.jsx";
+import Requests from "./pages/Requests.jsx"; 
 import { Toaster } from "@/components/ui/sonner";
 
 const router = createBrowserRouter([
@@ -16,6 +17,7 @@ const router = createBrowserRouter([
   { path: "/signup", element: <Signup /> },
   { path: "/list", element: <ListItem /> },
   { path: "/listings", element: <Listings /> },
+  { path: "/requests", element: <Requests /> }, 
   {
     path: "*",
     element: (

@@ -69,7 +69,7 @@ export default function ListItem() {
 
     try {
       // send actual files to backend
-      await createItem(user.uid, { ...form, images });
+      await createItem(user.uid, { ...form, images,  ownerEmail: user.email, });
       alert("Item listed successfully!");
       navigate("/listings");
     } catch (err) {
