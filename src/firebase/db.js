@@ -1,4 +1,4 @@
-import { db } from "./firebase";
+import { db, storage } from "./firebase";
 import {
   collection,
   addDoc,
@@ -7,9 +7,16 @@ import {
   where,
   orderBy,
   getDocs,
+  getDoc,
   doc,
   setDoc,
+  updateDoc,
 } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage"; 
+
+// -----------------------------------------------------------------------------
+// USER LOCATION FUNCTIONS
+// -----------------------------------------------------------------------------
 
 // Save user's city
 export async function updateUserCity(uid, city) {
@@ -19,7 +26,8 @@ export async function updateUserCity(uid, city) {
 // Get user's city using Geolocation API
 function getCurrentPosition(options) {
   return new Promise((resolve, reject) => {
-    if (!("geolocation" in navigator)) return reject(new Error("Geolocation not supported"));
+    if (!("geolocation" in navigator))
+      return reject(new Error("Geolocation not supported"));
     navigator.geolocation.getCurrentPosition(resolve, reject, options);
   });
 }
@@ -58,25 +66,45 @@ export async function captureAndSaveUserGeo(uid, radiusKm = 5) {
   return { lat, lng };
 }
 
-// Create an item
+// -----------------------------------------------------------------------------
+// ITEM FUNCTIONS
+// -----------------------------------------------------------------------------
+
+// Create a new item (with image uploads)
 export async function createItem(ownerId, input) {
-  const placeholder =
-    input.photoUrl || "https://via.placeholder.com/400x300?text=BorrowBuddy";
+  const imageFiles = input.images || [];
+  const photoUrls = [];
+
+  // Upload images to Firebase Storage
+  for (const file of imageFiles) {
+    const storageRef = ref(storage, `items/${ownerId}/${Date.now()}_${file.name}`);
+    await uploadBytes(storageRef, file);
+    const url = await getDownloadURL(storageRef);
+    photoUrls.push(url);
+  }
+
+  // If no uploaded images, use placeholder
+  if (photoUrls.length === 0) {
+    photoUrls.push("https://via.placeholder.com/400x300?text=BorrowBuddy");
+  }
+
   const payload = {
     ownerId,
+    ownerEmail: input.ownerEmail,
     title: input.title.trim(),
     shortDescription: input.shortDescription.trim(),
     category: input.category || "General",
-    photoUrl: placeholder,
+    photoUrls, 
     city: input.city,
     status: "Available",
     isFree: true,
     createdAt: serverTimestamp(),
   };
+
   await addDoc(collection(db, "items"), payload);
 }
 
-// Browse items
+// Fetch items by city (for browsing)
 export async function getItemsByCity(city) {
   const itemsRef = collection(db, "items");
   const q = city
@@ -84,28 +112,84 @@ export async function getItemsByCity(city) {
         itemsRef,
         where("city", "==", city),
         where("status", "==", "Available"),
-        orderBy("createdAt", "desc"),
+        orderBy("createdAt", "desc")
       )
     : query(
         itemsRef,
         where("status", "==", "Available"),
-        orderBy("createdAt", "desc"),
+        orderBy("createdAt", "desc")
       );
+
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-// Create borrow request
+// -----------------------------------------------------------------------------
+// BORROW REQUEST FUNCTIONS
+// -----------------------------------------------------------------------------
+
+// Create a borrow request
 export async function createBorrowRequest(borrowerId, params) {
   const payload = {
     itemId: params.itemId,
     borrowerId,
+    borrowerEmail: params.borrowerEmail,
     ownerId: params.ownerId,
-    startDate: params.startDate,
-    endDate: params.endDate,
     note: params.note || "",
     status: "Pending",
     createdAt: serverTimestamp(),
   };
   await addDoc(collection(db, "borrowRequests"), payload);
+}
+
+// Fetch all requests made by a borrower
+export async function getBorrowRequestsByBorrower(borrowerId) {
+  const q = query(
+    collection(db, "borrowRequests"),
+    where("borrowerId", "==", borrowerId)
+  );
+  const snap = await getDocs(q);
+
+  const requests = await Promise.all(
+    snap.docs.map(async (d) => {
+      const data = d.data();
+      let itemPhotoUrls = [];
+
+      // Fetch linked item to get its photoUrls
+      try {
+        const itemDoc = await getDoc(doc(db, "items", data.itemId));
+        if (itemDoc.exists()) {
+          const itemData = itemDoc.data();
+          itemPhotoUrls = itemData.photoUrls || [];
+        }
+      } catch (err) {
+        console.error("Error fetching item photos:", err);
+      }
+
+      return { id: d.id, ...data, photoUrls: itemPhotoUrls };
+    })
+  );
+
+  return requests;
+}
+
+// Fetch all requests for items owned by a lender
+export async function getBorrowRequestsByOwner(ownerId) {
+  const q = query(
+    collection(db, "borrowRequests"),
+    where("ownerId", "==", ownerId),
+    orderBy("createdAt", "desc")
+  );
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+// Update request status (Accept / Deny)
+export async function updateBorrowRequestStatus(requestId, status, extraData = {}) {
+  const ref = doc(db, "borrowRequests", requestId);
+  await updateDoc(ref, {
+    status,
+    ...extraData,
+    updatedAt: serverTimestamp(),
+  });
 }
