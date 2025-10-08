@@ -1,7 +1,6 @@
 // components/DisplayCard.jsx
 import { useState, useEffect } from "react";
 import { useFavourites } from "@/src/firebase/favourites";
-import { useState } from "react";
 import { getAuth } from "firebase/auth";
 import { createBorrowRequest } from "@/src/firebase/db";
 import { sendEmail } from "@/src/utils/email";
