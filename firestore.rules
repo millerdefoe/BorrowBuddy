@@ -12,16 +12,17 @@ service cloud.firestore {
       allow create: if isOwner(request.resource.data.uid);
       allow update: if isOwner(uid);
       allow delete: if false;
+
+      // <-- kept from dev
+      match /favourites/{itemId} {
+        allow read, write: if isOwner(uid);
+      }
     }
 
     /* --------------------------------- items -------------------------------- */
     match /items/{itemId} {
       allow read: if true;
-      allow create: if isOwner(request.resource.data.ownerId)
-                    && request.resource.data.isFree == true
-                    && request.resource.data.title is string
-                    && request.resource.data.shortDescription is string
-                    && request.resource.data.city is string;
+      allow create: if isOwner(request.resource.data.ownerId);
       allow update: if isOwner(resource.data.ownerId);
       allow delete: if isOwner(resource.data.ownerId);
     }
@@ -29,22 +30,27 @@ service cloud.firestore {
     /* ---------------------------- borrowRequests ---------------------------- */
     match /borrowRequests/{rid} {
       allow read: if isOwner(resource.data.borrowerId) || isOwner(resource.data.ownerId);
+
+      // Borrower can create new requests
       allow create: if isOwner(request.resource.data.borrowerId)
                     && request.resource.data.status == "Pending"
-                    && request.resource.data.startDate is timestamp
-                    && request.resource.data.endDate is timestamp
                     && request.resource.data.itemId is string
                     && request.resource.data.ownerId is string;
-      allow update, delete: if false;
+
+      // Lender can update the status of requests for their items
+      allow update: if isOwner(resource.data.ownerId)
+                    && request.resource.data.status in ["Accepted", "Denied"];
+
+      allow delete: if false;
     }
 
     /* --------------------------------- forum -------------------------------- */
     match /forumPosts/{postId} {
 
-      // Require sign-in even to read forum content (keeps community members only)
+      // NOTE: requires sign-in to read forum content.
+      // If dev expects public read, change to: allow read: if true;
       allow read: if isSignedIn();
 
-      // Create a post (basic field validation; imageUrl optional)
       allow create: if isSignedIn()
                     && request.resource.data.authorId == request.auth.uid
                     && request.resource.data.authorName is string
@@ -55,18 +61,12 @@ service cloud.firestore {
                     && (request.resource.data.imageUrl == null
                         || request.resource.data.imageUrl is string);
 
-      // Delete only by the author; updates:
-      //  - authors may edit anything
-      //  - non-authors may only change likeCount by +1/-1, and only when their
-      //    like document exists / does not exist respectively.
+      // Author can edit; non-authors only adjust likeCount consistently with like doc presence
       allow update: if
-        // author edit/update
         isOwner(resource.data.authorId)
         ||
-        // non-author like/unlike update (only likeCount may change)
         (
           isSignedIn()
-          // ensure all immutable fields stay identical
           && request.resource.data.authorId == resource.data.authorId
           && request.resource.data.authorName == resource.data.authorName
           && request.resource.data.title == resource.data.title
@@ -74,13 +74,10 @@ service cloud.firestore {
           && request.resource.data.city == resource.data.city
           && request.resource.data.imageUrl == resource.data.imageUrl
           && request.resource.data.createdAt == resource.data.createdAt
-          // and likeCount changes consistently with like doc presence
           && (
-            // like: +1 and the like doc for this uid exists
             (request.resource.data.likeCount == resource.data.likeCount + 1
              && exists(/databases/$(database)/documents/forumPosts/$(postId)/likes/$(request.auth.uid)))
             ||
-            // unlike: -1 and the like doc for this uid does not exist
             (request.resource.data.likeCount == resource.data.likeCount - 1
              && !exists(/databases/$(database)/documents/forumPosts/$(postId)/likes/$(request.auth.uid)))
           )
@@ -88,7 +85,6 @@ service cloud.firestore {
 
       allow delete: if isOwner(resource.data.authorId);
 
-      // Comments
       match /comments/{commentId} {
         allow read: if isSignedIn();
         allow create: if isSignedIn()
@@ -98,7 +94,6 @@ service cloud.firestore {
         allow delete: if isOwner(resource.data.authorId);
         allow update: if false;
 
-        // Replies under a comment
         match /replies/{replyId} {
           allow read: if isSignedIn();
           allow create: if isSignedIn()
@@ -110,7 +105,6 @@ service cloud.firestore {
         }
       }
 
-      // Per-user likes documents (doc id = liker UID)
       match /likes/{uid} {
         allow read: if isSignedIn();
         allow create, delete: if isSignedIn() && request.auth.uid == uid;
@@ -123,8 +117,7 @@ service cloud.firestore {
       // Only the intended recipient can read
       allow read: if isOwner(resource.data.recipientId);
 
-      // Any signed-in user may create a notification when they act,
-      // but it must target the correct recipient and reference existing docs.
+      // Create notification (comment or reply) with basic integrity checks
       allow create: if isSignedIn()
                     && request.resource.data.senderId == request.auth.uid
                     && request.resource.data.recipientId is string
@@ -134,13 +127,11 @@ service cloud.firestore {
                     && request.resource.data.createdAt is timestamp
                     && request.resource.data.read == false
                     && (
-                      // notify post author when someone comments
                       (request.resource.data.type == "comment"
                        && exists(/databases/$(database)/documents/forumPosts/$(request.resource.data.postId))
                        && get(/databases/$(database)/documents/forumPosts/$(request.resource.data.postId)).data.authorId
                             == request.resource.data.recipientId)
                       ||
-                      // notify comment author when someone replies
                       (request.resource.data.type == "reply"
                        && request.resource.data.commentId is string
                        && exists(/databases/$(database)/documents/forumPosts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId))
@@ -148,12 +139,11 @@ service cloud.firestore {
                             == request.resource.data.recipientId)
                     );
 
-      // Only the recipient can mark read; everything else must remain identical.
+      // Recipient marks read; all other fields must be identical
       allow update: if isOwner(resource.data.recipientId)
                     && request.resource.data.read == true
                     && resource.data.read == false
                     && request.resource.data.readAt is timestamp
-                    // lock other fields:
                     && request.resource.data.type == resource.data.type
                     && request.resource.data.postId == resource.data.postId
                     && request.resource.data.commentId == resource.data.commentId

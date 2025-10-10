@@ -1,11 +1,12 @@
 // src/firebase/firebase.js
-// Firebase core + providers + Firestore + Storage helpers
 import { initializeApp } from "firebase/app";
 import {
   getAuth,
   signInWithPopup,
   GoogleAuthProvider,
   FacebookAuthProvider,
+  browserLocalPersistence,
+  setPersistence,
   connectAuthEmulator,
 } from "firebase/auth";
 import {
@@ -21,19 +22,7 @@ import {
   connectStorageEmulator,
 } from "firebase/storage";
 
-/* --------------------------------------------------------------------------
-   1) App config (Vite env variables)
-   Make sure these exist in your .env.local:
-     VITE_FIREBASE_API_KEY=...
-     VITE_FIREBASE_AUTH_DOMAIN=...
-     VITE_FIREBASE_PROJECT_ID=...
-     VITE_FIREBASE_STORAGE_BUCKET=...   <-- REQUIRED for Storage
-     VITE_FIREBASE_MESSAGING_SENDER_ID=...
-     VITE_FIREBASE_APP_ID=...
-     // Toggle local emulators (Auth/Firestore/Storage):
-     // VITE_USE_AUTH_EMULATOR=1  -> use emulators
-     // VITE_USE_AUTH_EMULATOR=0  -> use real services
--------------------------------------------------------------------------- */
+/* ---------------------------------- config --------------------------------- */
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
@@ -43,17 +32,17 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-// Initialize core SDKs
+/* --------------------------- initialize SDKs --------------------------- */
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export const storage = getStorage(app); // <-- Storage enabled & exported
+export const storage = getStorage(app);
 
-/* --------------------------------------------------------------------------
-   2) Emulator toggle (env-flag based)
-   With VITE_USE_AUTH_EMULATOR=1 we route Auth, Firestore, and Storage to
-   localhost emulators (default ports: 9099, 8080, 9199).
--------------------------------------------------------------------------- */
+/* -------------------- optional: persistent login ---------------------- */
+setPersistence(auth, browserLocalPersistence).catch(() => {});
+
+/* --------------------------- emulator toggle -------------------------- */
+/* Use emulators only when explicitly enabled */
 const USE_AUTH_EMULATOR = import.meta.env.VITE_USE_AUTH_EMULATOR === "1";
 if (USE_AUTH_EMULATOR) {
   try { connectAuthEmulator(auth, "http://127.0.0.1:9099"); } catch {}
@@ -61,17 +50,15 @@ if (USE_AUTH_EMULATOR) {
   try { connectStorageEmulator(storage, "127.0.0.1", 9199); } catch {}
 }
 
-/* --------------------------------------------------------------------------
-   3) Minimal user bootstrap in Firestore (safe no-op if already exists)
--------------------------------------------------------------------------- */
+/* --------------------------- user bootstrap --------------------------- */
 function initialsFrom(src = "U") {
   return (
-      src
-          .split(" ")
-          .filter(Boolean)
-          .map((s) => s[0])
-          .join("")
-          .slice(0, 2) || "U"
+    (src || "U")
+      .split(" ")
+      .filter(Boolean)
+      .map((s) => s[0])
+      .join("")
+      .slice(0, 2) || "U"
   ).toUpperCase();
 }
 
@@ -91,14 +78,11 @@ async function ensureUserDoc(user) {
       });
     }
   } catch (e) {
-    // Do not block login if Firestore write fails
     console.warn("ensureUserDoc failed:", e);
   }
 }
 
-/* --------------------------------------------------------------------------
-   4) Social sign-in helpers (used by Login/Signup)
--------------------------------------------------------------------------- */
+/* ------------------------- social sign-in helpers ---------------------- */
 export async function signInWithGoogle() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
@@ -116,3 +100,4 @@ export async function signInWithFacebook() {
 }
 
 export default app;
+
