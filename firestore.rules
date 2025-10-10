@@ -117,5 +117,53 @@ service cloud.firestore {
         allow update: if false;
       }
     }
+
+    /* ------------------------------- notifications ------------------------------- */
+    match /notifications/{nid} {
+      // Only the intended recipient can read
+      allow read: if isOwner(resource.data.recipientId);
+
+      // Any signed-in user may create a notification when they act,
+      // but it must target the correct recipient and reference existing docs.
+      allow create: if isSignedIn()
+                    && request.resource.data.senderId == request.auth.uid
+                    && request.resource.data.recipientId is string
+                    && request.resource.data.recipientId != request.auth.uid
+                    && request.resource.data.type in ["comment","reply"]
+                    && request.resource.data.postId is string
+                    && request.resource.data.createdAt is timestamp
+                    && request.resource.data.read == false
+                    && (
+                      // notify post author when someone comments
+                      (request.resource.data.type == "comment"
+                       && exists(/databases/$(database)/documents/forumPosts/$(request.resource.data.postId))
+                       && get(/databases/$(database)/documents/forumPosts/$(request.resource.data.postId)).data.authorId
+                            == request.resource.data.recipientId)
+                      ||
+                      // notify comment author when someone replies
+                      (request.resource.data.type == "reply"
+                       && request.resource.data.commentId is string
+                       && exists(/databases/$(database)/documents/forumPosts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId))
+                       && get(/databases/$(database)/documents/forumPosts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.authorId
+                            == request.resource.data.recipientId)
+                    );
+
+      // Only the recipient can mark read; everything else must remain identical.
+      allow update: if isOwner(resource.data.recipientId)
+                    && request.resource.data.read == true
+                    && resource.data.read == false
+                    && request.resource.data.readAt is timestamp
+                    // lock other fields:
+                    && request.resource.data.type == resource.data.type
+                    && request.resource.data.postId == resource.data.postId
+                    && request.resource.data.commentId == resource.data.commentId
+                    && request.resource.data.recipientId == resource.data.recipientId
+                    && request.resource.data.senderId == resource.data.senderId
+                    && request.resource.data.senderName == resource.data.senderName
+                    && request.resource.data.postTitle == resource.data.postTitle
+                    && request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if false;
+    }
   }
 }

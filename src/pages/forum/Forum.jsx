@@ -1,5 +1,5 @@
-// src/pages/forum/Forum.jsx
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { auth, db, storage } from "../../firebase/firebase";
 import {
     addDoc, collection, deleteDoc, doc, getDoc, getDocs,
@@ -26,22 +26,8 @@ const card    = { background: "#fff", border: "1px solid #e5e7eb", borderRadius:
 const pad     = { padding: 16 };
 
 // Brand banner + text
-
-const brandBar  = {
-    background: "#fff",
-    color: "#111827",
-    padding: "18px 24px",
-    textAlign: "center",
-    borderBottom: "1px solid #e5e7eb"
-};
-const h1Black   = {
-    margin: 0,
-    fontSize: 42,
-    fontWeight: 800,
-    letterSpacing: "-.02em",
-    color: "#111827"
-};
-
+const brandBar  = { background: "#fff", color: "#111827", padding: "18px 24px", textAlign: "center", borderBottom: "1px solid #e5e7eb" };
+const h1Black   = { margin: 0, fontSize: 42, fontWeight: 800, letterSpacing: "-.02em", color: "#111827" };
 const sub       = { margin: "0", textAlign: "center", color: "#374151", lineHeight: 1.6 };
 
 const inp = { padding: 12, border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", color: "#111827" };
@@ -51,12 +37,41 @@ const chip = { padding: "6px 12px", borderRadius: 999, border: "1px solid #e5e7e
 const chipDanger = { ...chip, borderColor: "crimson", color: "crimson" };
 const bodyText = { color: "#111827", lineHeight: 1.6 };
 
+/* ------------------------ notifications: helper write ----------------------- */
+async function createNotification({ type, post, commentId = null, recipientId, sender }) {
+    try {
+        if (!recipientId || !sender?.uid || recipientId === sender.uid) return; // don't notify self
+        await addDoc(collection(db, "notifications"), {
+            type,                       // "comment" | "reply"
+            postId: post.id,
+            commentId,
+            recipientId,
+            senderId: sender.uid,
+            senderName: sender.displayName || "User",
+            postTitle: post.title || "",
+            createdAt: serverTimestamp(),
+            read: false,
+            readAt: null,
+        });
+    } catch (e) {
+        console.warn("createNotification failed:", e);
+    }
+}
+
 /* ---------------------------------- page ---------------------------------- */
 export default function Forum() {
     const [posts, setPosts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [err, setErr] = useState("");
     const [sort, setSort] = useState("desc"); // 'desc' | 'asc' | 'likes'
+
+    // Deep-link params like /forum?post=POST_ID&comment=COMMENT_ID
+    const [params] = useSearchParams();
+    const navigate = useNavigate();
+    const initialTarget = useRef({
+        postId: params.get("post"),
+        commentId: params.get("comment")
+    });
 
     // Composer
     const [form, setForm] = useState({ authorName: "", city: "", title: "", body: "" });
@@ -87,6 +102,13 @@ export default function Forum() {
         }, e => { setErr(e?.message || String(e)); setLoading(false); });
         return () => unsub();
     }, [sort]);
+
+    // Clean the URL AFTER children had a chance to read initialTarget once.
+    useEffect(() => {
+        if (!loading && (initialTarget.current.postId || initialTarget.current.commentId)) {
+            setTimeout(() => navigate("/forum", { replace: true }), 0);
+        }
+    }, [loading, navigate]);
 
     async function handleSubmit(e) {
         e.preventDefault(); setErr("");
@@ -139,17 +161,27 @@ export default function Forum() {
         } catch (e) { setErr(e?.message || String(e)); }
     }
 
-    async function addComment(postId, authorNameInput, text, reset) {
+    // Accepts the whole `post` to notify post author
+    async function addComment(post, authorNameInput, text, reset) {
         setErr("");
         const user = auth.currentUser;
         if (!user) { setErr("Please sign in to comment."); return; }
+
         try {
-            await addDoc(collection(db, "forumPosts", postId, "comments"), {
+            await addDoc(collection(db, "forumPosts", post.id, "comments"), {
                 body: text.trim(),
                 authorName: (authorNameInput || user.displayName || "User").trim(),
                 authorId: user.uid,
                 createdAt: serverTimestamp(),
             });
+
+            await createNotification({
+                type: "comment",
+                post,
+                recipientId: post.authorId,
+                sender: user,
+            });
+
             reset();
         } catch (e) { setErr(e?.message || String(e)); }
     }
@@ -179,7 +211,7 @@ export default function Forum() {
 
     return (
         <div style={shell} className="forum">
-            {/* HERO (brand bar + readable text) */}
+            {/* HERO */}
             <div style={{ ...card, overflow: "hidden", marginBottom: 16 }}>
                 <div style={brandBar}>
                     <h1 style={h1Black}>BorrowBuddy Community Forum</h1>
@@ -242,6 +274,8 @@ export default function Forum() {
                     <PostCard
                         key={post.id}
                         post={post}
+                        autoOpen={post.id === initialTarget.current.postId}
+                        targetCommentId={initialTarget.current.commentId || null}
                         onLike={() => toggleLike(post.id)}
                         onDelete={() => deletePost(post)}
                         onAddComment={addComment}
@@ -253,13 +287,37 @@ export default function Forum() {
 }
 
 /* ------------------------------ post + thread ------------------------------ */
-function PostCard({ post, onLike, onDelete, onAddComment }) {
+function PostCard({ post, onLike, onDelete, onAddComment, autoOpen = false, targetCommentId = null }) {
     const [open, setOpen] = useState(false);
     const [comments, setComments] = useState([]);
+    const [commentCount, setCommentCount] = useState(null); // ✅ count even when collapsed
     const [adding, setAdding] = useState(false);
     const [authorName, setAuthorName] = useState(auth.currentUser?.displayName || "");
     const [text, setText] = useState("");
+    const [flash, setFlash] = useState(false);
+    const elRef = useRef(null);
 
+    // Always keep a lightweight live count for the button label
+    useEffect(() => {
+        const cRef = collection(db, "forumPosts", post.id, "comments");
+        const unsub = onSnapshot(cRef, (snap) => setCommentCount(snap.size));
+        return () => unsub();
+    }, [post.id]);
+
+    // Auto-open + scroll + highlight if deep-linked
+    useEffect(() => {
+        if (autoOpen) {
+            setOpen(true);
+            setTimeout(() => {
+                elRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }, 0);
+            setFlash(true);
+            const t = setTimeout(() => setFlash(false), 2000);
+            return () => clearTimeout(t);
+        }
+    }, [autoOpen]);
+
+    // Load full comments when panel is open
     useEffect(() => {
         if (!open) return;
         const q = query(collection(db, "forumPosts", post.id, "comments"), orderBy("createdAt", "asc"));
@@ -271,14 +329,28 @@ function PostCard({ post, onLike, onDelete, onAddComment }) {
         e.preventDefault();
         if (!text.trim()) return;
         setAdding(true);
-        await onAddComment(post.id, authorName || "User", text, () => setText(""));
+        await onAddComment(post, authorName || "User", text, () => setText(""));
         setAdding(false);
     }
 
     const mine = auth.currentUser && post.authorId === auth.currentUser.uid;
+    const commentLabel = open
+        ? "Hide comments"
+        : commentCount === null
+            ? "Comments"
+            : `Comments (${commentCount})`;
 
     return (
-        <article style={{ ...card, ...pad }}>
+        <article
+            ref={elRef}
+            style={{
+                ...card,
+                ...pad,
+                outline: flash ? "3px solid #93c5fd" : "none",
+                transition: "outline .2s ease"
+            }}
+            id={`post-${post.id}`}
+        >
             {/* header */}
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
                 <div style={{ display: "flex", gap: 12 }}>
@@ -289,7 +361,6 @@ function PostCard({ post, onLike, onDelete, onAddComment }) {
                         {initials(post.authorName)}
                     </div>
                     <div>
-                        {/* Author bigger, meta underneath */}
                         <div style={{ fontWeight: 800, fontSize: 16, color: "#111827", lineHeight: 1.2 }}>
                             {post.authorName || "User"}
                         </div>
@@ -316,7 +387,7 @@ function PostCard({ post, onLike, onDelete, onAddComment }) {
             {/* comments toggle */}
             <div style={{ marginTop: 12 }}>
                 <button onClick={() => setOpen(v => !v)} style={chip}>
-                    {open ? "Hide comments" : `Comments (${comments.length})`}
+                    {commentLabel}
                 </button>
             </div>
 
@@ -324,7 +395,13 @@ function PostCard({ post, onLike, onDelete, onAddComment }) {
                 <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
                     {comments.length === 0 && <div style={{ fontSize: 14, color: "#6b7280" }}>No comments yet.</div>}
                     {comments.map(c => (
-                        <CommentThread key={c.id} postId={post.id} comment={c} />
+                        <CommentThread
+                            key={c.id}
+                            postId={post.id}
+                            postTitle={post.title}
+                            comment={c}
+                            autoOpen={targetCommentId === c.id}
+                        />
                     ))}
 
                     <form onSubmit={submitComment} style={{ display: "grid", gap: 6, marginTop: 4 }}>
@@ -350,20 +427,42 @@ function PostCard({ post, onLike, onDelete, onAddComment }) {
     );
 }
 
-function CommentThread({ postId, comment }) {
+function CommentThread({ postId, postTitle, comment, autoOpen = false }) {
     const [showReplies, setShowReplies] = useState(false);
     const [replies, setReplies] = useState([]);
+    const [replyCount, setReplyCount] = useState(null); // ✅ count visible even when collapsed
     const [busy, setBusy] = useState(false);
     const [name, setName] = useState(auth.currentUser?.displayName || "");
     const [text, setText] = useState("");
+    const rowRef = useRef(null);
 
+    // Auto-open if deep-linked to this comment
+    useEffect(() => {
+        if (autoOpen) {
+            setShowReplies(true);
+            setTimeout(() => rowRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+        }
+    }, [autoOpen]);
+
+    // Lightweight live count (so button shows Replies (N) even when collapsed)
+    useEffect(() => {
+        const rRef = collection(db, "forumPosts", postId, "comments", comment.id, "replies");
+        const unsub = onSnapshot(rRef, (snap) => setReplyCount(snap.size));
+        return () => unsub();
+    }, [postId, comment.id]);
+
+    // Live replies when expanded
     useEffect(() => {
         if (!showReplies) return;
         const q = query(
             collection(db, "forumPosts", postId, "comments", comment.id, "replies"),
             orderBy("createdAt", "asc")
         );
-        const unsub = onSnapshot(q, snap => setReplies(snap.docs.map(d => ({ id: d.id, ...d.data() }))));
+        const unsub = onSnapshot(q, snap => {
+            const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            setReplies(rows);
+            setReplyCount(rows.length); // keep count in sync
+        });
         return () => unsub();
     }, [showReplies, postId, comment.id]);
 
@@ -378,20 +477,34 @@ function CommentThread({ postId, comment }) {
             authorId: user?.uid,
             createdAt: serverTimestamp(),
         });
+
+        // Notify the comment author about the reply
+        await createNotification({
+            type: "reply",
+            post: { id: postId, title: postTitle || "" },
+            commentId: comment.id,
+            recipientId: comment.authorId,
+            sender: user
+        });
+
         setText(""); setBusy(false);
     }
 
+    const btnLabel = showReplies
+        ? "Hide replies"
+        : replyCount === null
+            ? "Replies"
+            : `Replies (${replyCount})`;
+
     return (
-        <div style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: 10, background: "#fafafa" }}>
+        <div ref={rowRef} style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: 10, background: "#fafafa" }}>
             <div style={{ fontSize: 12, color: "#6b7280", marginBottom: 6 }}>
                 <b style={{ color: "#111827" }}>{comment.authorName || "User"}</b> · {fmtTime(comment.createdAt)}
             </div>
             <div style={{ marginBottom: 8, color: "#111827" }}>{comment.body}</div>
 
             <div style={{ display: "flex", gap: 8 }}>
-                <button style={chip} onClick={() => setShowReplies(v => !v)}>
-                    {showReplies ? "Hide replies" : `Reply (${replies.length})`}
-                </button>
+                <button style={chip} onClick={() => setShowReplies(v => !v)}>{btnLabel}</button>
             </div>
 
             {showReplies && (
@@ -416,5 +529,3 @@ function CommentThread({ postId, comment }) {
         </div>
     );
 }
-
-
