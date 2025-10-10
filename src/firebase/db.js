@@ -12,27 +12,20 @@ import {
   setDoc,
   updateDoc,
 } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage"; 
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
-// -----------------------------------------------------------------------------
-// USER LOCATION FUNCTIONS
-// -----------------------------------------------------------------------------
-
-// Save user's city
+/* ------------------------ User location ------------------------ */
 export async function updateUserCity(uid, city) {
   await setDoc(doc(db, "users", uid), { city }, { merge: true });
 }
 
-// Get user's city using Geolocation API
 function getCurrentPosition(options) {
   return new Promise((resolve, reject) => {
-    if (!("geolocation" in navigator))
-      return reject(new Error("Geolocation not supported"));
+    if (!("geolocation" in navigator)) return reject(new Error("Geolocation not supported"));
     navigator.geolocation.getCurrentPosition(resolve, reject, options);
   });
 }
 
-// Save device coordinates to user profile
 export async function updateUserGeo(uid, { lat, lng, radiusKm = 5 }) {
   await setDoc(
     doc(db, "users", uid),
@@ -45,16 +38,10 @@ export async function updateUserGeo(uid, { lat, lng, radiusKm = 5 }) {
   );
 }
 
-// Clear device-location preference (keep city/manual flow)
 export async function clearUserGeo(uid) {
-  await setDoc(
-    doc(db, "users", uid),
-    { useDeviceLocation: false },
-    { merge: true }
-  );
+  await setDoc(doc(db, "users", uid), { useDeviceLocation: false }, { merge: true });
 }
 
-// One-shot: capture from browser and save to profile
 export async function captureAndSaveUserGeo(uid, radiusKm = 5) {
   const pos = await getCurrentPosition({
     enableHighAccuracy: true,
@@ -66,26 +53,22 @@ export async function captureAndSaveUserGeo(uid, radiusKm = 5) {
   return { lat, lng };
 }
 
-// -----------------------------------------------------------------------------
-// ITEM FUNCTIONS
-// -----------------------------------------------------------------------------
-
-// Create a new item (with image uploads)
+/* ----------------------------- Items ----------------------------- */
 export async function createItem(ownerId, input) {
-  const imageFiles = input.images || [];
   const photoUrls = [];
 
-  // Upload images to Firebase Storage
-  for (const file of imageFiles) {
-    const storageRef = ref(storage, `items/${ownerId}/${Date.now()}_${file.name}`);
-    await uploadBytes(storageRef, file);
-    const url = await getDownloadURL(storageRef);
-    photoUrls.push(url);
+  if (Array.isArray(input.images) && input.images.length) {
+    for (const file of input.images) {
+      const storageRef = ref(storage, `items/${ownerId}/${Date.now()}_${file.name}`);
+      await uploadBytes(storageRef, file);
+      const url = await getDownloadURL(storageRef);
+      photoUrls.push(url);
+    }
   }
 
-  // If no uploaded images, use placeholder
   if (photoUrls.length === 0) {
-    photoUrls.push("https://via.placeholder.com/400x300?text=BorrowBuddy");
+    const single = input.photoUrl?.trim();
+    photoUrls.push(single || "https://via.placeholder.com/400x300?text=BorrowBuddy");
   }
 
   const payload = {
@@ -94,7 +77,7 @@ export async function createItem(ownerId, input) {
     title: input.title.trim(),
     shortDescription: input.shortDescription.trim(),
     category: input.category || "General",
-    photoUrls, 
+    photoUrls,
     city: input.city,
     status: "Available",
     isFree: true,
@@ -104,7 +87,6 @@ export async function createItem(ownerId, input) {
   await addDoc(collection(db, "items"), payload);
 }
 
-// Fetch items by city (for browsing)
 export async function getItemsByCity(city) {
   const itemsRef = collection(db, "items");
   const q = city
@@ -119,22 +101,19 @@ export async function getItemsByCity(city) {
         where("status", "==", "Available"),
         orderBy("createdAt", "desc")
       );
-
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-// -----------------------------------------------------------------------------
-// BORROW REQUEST FUNCTIONS
-// -----------------------------------------------------------------------------
-
-// Create a borrow request
+/* ----------------------- Borrow requests ------------------------ */
 export async function createBorrowRequest(borrowerId, params) {
   const payload = {
     itemId: params.itemId,
     borrowerId,
     borrowerEmail: params.borrowerEmail,
     ownerId: params.ownerId,
+    startDate: params.startDate,
+    endDate: params.endDate,
     note: params.note || "",
     status: "Pending",
     createdAt: serverTimestamp(),
@@ -142,30 +121,20 @@ export async function createBorrowRequest(borrowerId, params) {
   await addDoc(collection(db, "borrowRequests"), payload);
 }
 
-// Fetch all requests made by a borrower
 export async function getBorrowRequestsByBorrower(borrowerId) {
-  const q = query(
-    collection(db, "borrowRequests"),
-    where("borrowerId", "==", borrowerId)
-  );
+  const q = query(collection(db, "borrowRequests"), where("borrowerId", "==", borrowerId));
   const snap = await getDocs(q);
 
   const requests = await Promise.all(
     snap.docs.map(async (d) => {
       const data = d.data();
       let itemPhotoUrls = [];
-
-      // Fetch linked item to get its photoUrls
       try {
         const itemDoc = await getDoc(doc(db, "items", data.itemId));
-        if (itemDoc.exists()) {
-          const itemData = itemDoc.data();
-          itemPhotoUrls = itemData.photoUrls || [];
-        }
+        if (itemDoc.exists()) itemPhotoUrls = itemDoc.data().photoUrls || [];
       } catch (err) {
         console.error("Error fetching item photos:", err);
       }
-
       return { id: d.id, ...data, photoUrls: itemPhotoUrls };
     })
   );
@@ -173,7 +142,6 @@ export async function getBorrowRequestsByBorrower(borrowerId) {
   return requests;
 }
 
-// Fetch all requests for items owned by a lender
 export async function getBorrowRequestsByOwner(ownerId) {
   const q = query(
     collection(db, "borrowRequests"),
@@ -184,7 +152,6 @@ export async function getBorrowRequestsByOwner(ownerId) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-// Update request status (Accept / Deny)
 export async function updateBorrowRequestStatus(requestId, status, extraData = {}) {
   const ref = doc(db, "borrowRequests", requestId);
   await updateDoc(ref, {
