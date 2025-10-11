@@ -9,6 +9,7 @@ import ListItem from "./pages/ListItem.jsx";
 import Favourites from "./pages/Favourites.jsx";
 import Listings from "./pages/Listings.jsx";
 import Requests from "./pages/Requests.jsx"; 
+import Contact from "./pages/Contact.jsx";
 import { Toaster } from "@/components/ui/sonner";
 
 const router = createBrowserRouter([
@@ -19,7 +20,8 @@ const router = createBrowserRouter([
   { path: "/list", element: <ListItem /> },
   { path: "/favourites", element: <Favourites /> },
   { path: "/listings", element: <Listings /> },
-  { path: "/requests", element: <Requests /> }, 
+  { path: "/requests", element: <Requests /> },
+  { path: "/contact", element: <Contact /> },
   {
     path: "*",
     element: (

@@ -34,13 +34,14 @@ async function removeServerFav(uid, itemId) {
 }
 
 /* ---------- React hook: unified favourites API ---------- */
-export function useFavourites() {
+export function useFavourites(itemId) {
   const [uid, setUid] = useState(auth.currentUser?.uid || null);
-  const [ids, setIds] = useState(new Set());      // Set<string>
+  const [ids, setIds] = useState(new Set()); // Set<string> for favourite item IDs
+  const [optimistic, setOptimistic] = useState(false); // Track if the item is favourited
   const [loading, setLoading] = useState(true);
   const isSignedIn = !!uid;
 
-  // keep auth in sync
+  // Keep auth state in sync
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUid(u?.uid || null);
@@ -48,56 +49,64 @@ export function useFavourites() {
     return unsub;
   }, []);
 
-  // load favourites when auth changes
+  // Load favourites when auth changes or user signs in/out
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
       if (isSignedIn) {
         const server = await fetchServerFavIds(uid);
-        if (!cancelled) setIds(server);
+        if (!cancelled) {
+          setIds(server);
+          // Set the optimistic state based on whether the item is in the favourites
+          if (itemId) {
+            setOptimistic(server.has(itemId));
+          }
+        }
       } else {
         if (!cancelled) setIds(readLocalFavs());
       }
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [isSignedIn, uid]);
+  }, [isSignedIn, uid, itemId]); // Ensure itemId is passed as dependency
 
   const isFaved = (itemId) => ids.has(itemId);
 
-  // optimistic toggle with rollback on error
-  const toggle = async (itemId) => {
+  // Optimistic toggle with rollback on error
+  const onHeartClick = async (itemId) => {
     const next = new Set(ids);
     const wasFaved = next.has(itemId);
     if (wasFaved) next.delete(itemId); else next.add(itemId);
-    setIds(next); // optimistic
+    setIds(next); // Optimistically update the state
+
+    // Update optimistic state immediately
+    setOptimistic(!wasFaved);
 
     try {
       if (isSignedIn) {
         if (wasFaved) await removeServerFav(uid, itemId);
         else await addServerFav(uid, itemId);
       } else {
-        // guest
+        // For guests, update localStorage
         writeLocalFavs(next);
       }
     } catch (e) {
-      // rollback on error
+      // Rollback on error
       const rollback = new Set(next);
       if (wasFaved) rollback.add(itemId); else rollback.delete(itemId);
       setIds(rollback);
+      setOptimistic(wasFaved); // Rollback optimistic state
       throw e;
     }
   };
 
-  // convenience actions
-  const add = async (itemId) => { if (!ids.has(itemId)) await toggle(itemId); };
-  const remove = async (itemId) => { if (ids.has(itemId)) await toggle(itemId); };
-
   return {
-    ids, isFaved, add, remove, toggle, loading, isSignedIn,
+    ids, isFaved, onHeartClick, optimistic, loading, isSignedIn,
   };
 }
+
+
 
 export async function fetchItemsByIds(idInput) {
   const ids = Array.isArray(idInput) ? idInput : Array.from(idInput || []);

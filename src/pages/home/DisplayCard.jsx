@@ -28,6 +28,14 @@ export default function DisplayCard({
   // Favourites hook
   const { optimistic, saving, onHeartClick } = useFavourites(itemId);
 
+  const handleHeartClick = (e) => {
+    if (onHeartClick) {
+      console.log("Heart clicked!");
+      onHeartClick(itemId); // Call the function to toggle the favourite state
+    } else {
+      console.error("onHeartClick is not defined!");
+    }
+  };
   // Distance calculation
   let distance = null;
   if (showDistance && userLoc && lat && lng) {
@@ -88,7 +96,7 @@ export default function DisplayCard({
             aria-pressed={optimistic}
             disabled={saving}
             className="ml-auto transition"
-            onClick={onHeartClick}
+            onClick={handleHeartClick}
           >
             <HeartIcon active={optimistic} />
           </button>
