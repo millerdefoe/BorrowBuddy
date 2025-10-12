@@ -6,15 +6,15 @@ import { createBorrowRequest } from "@/src/firebase/db";
 import { sendEmail } from "@/src/utils/email";
 
 export default function DisplayCard({
-  itemId,         // Firestore document ID
+  itemId, // Firestore document ID
   image,
   alt,
   title,
   desc,
   price = 0,
   hearted = false,
-  ownerId,        // needed for notifications
-  ownerEmail,     // lender email
+  ownerId, // needed for notifications
+  ownerEmail, // lender email
   // Optional distance props
   address,
   showDistance = false,
@@ -78,7 +78,7 @@ export default function DisplayCard({
   };
 
   return (
-    <div className="flex max-w-[300px] cursor-pointer flex-col gap-4 rounded-md border border-neutral-200 p-4 shadow-sm bg-white">
+    <div className="flex w-full max-w-[300px] flex-col gap-4 rounded-md border border-neutral-200 bg-white p-4 shadow-sm">
       {/* Item image */}
       <img
         src={image || "https://via.placeholder.com/200"}
@@ -119,7 +119,7 @@ export default function DisplayCard({
       {/* Request button */}
       <button
         onClick={() => setShowRequestModal(true)}
-        className="bg-green-500 text-white text-sm py-2 rounded-md hover:bg-green-600 transition-colors"
+        className="rounded-md bg-green-500 py-2 text-sm text-white transition-colors hover:bg-green-600"
       >
         Request
       </button>
@@ -127,9 +127,9 @@ export default function DisplayCard({
       {/* Request modal */}
       {showRequestModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-lg shadow-lg w-full max-w-md p-6">
-            <h2 className="text-lg font-semibold mb-3">Request to Borrow</h2>
-            <p className="text-sm text-gray-600 mb-4">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-lg">
+            <h2 className="mb-3 text-lg font-semibold">Request to Borrow</h2>
+            <p className="mb-4 text-sm text-gray-600">
               Would you like to request <strong>{title}</strong>?
             </p>
             <textarea
@@ -137,21 +137,21 @@ export default function DisplayCard({
               rows={3}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              className="w-full border border-gray-300 rounded-md p-2 text-sm mb-4 focus:outline-none focus:ring-1 focus:ring-green-500"
+              className="mb-4 w-full rounded-md border border-gray-300 p-2 text-sm focus:ring-1 focus:ring-green-500 focus:outline-none"
             />
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setShowRequestModal(false)}
-                className="px-4 py-2 text-sm rounded-md border border-gray-300 hover:bg-gray-100"
+                className="rounded-md border border-gray-300 px-4 py-2 text-sm hover:bg-gray-100"
               >
                 Cancel
               </button>
               <button
                 onClick={handleRequest}
                 disabled={loading}
-                className={`px-4 py-2 text-sm rounded-md text-white ${
+                className={`rounded-md px-4 py-2 text-sm text-white ${
                   loading
-                    ? "bg-gray-400 cursor-not-allowed"
+                    ? "cursor-not-allowed bg-gray-400"
                     : "bg-green-500 hover:bg-green-600"
                 }`}
               >
@@ -171,7 +171,9 @@ function HeartIcon({ active }) {
       xmlns="http://www.w3.org/2000/svg"
       width="16"
       height="16"
-      className={active ? "text-red-600" : "text-gray-400"}
+      className={
+        active ? "cursor-pointer text-red-600" : "cursor-pointer text-gray-400"
+      }
       viewBox="0 0 16 16"
       fill="currentColor"
     >

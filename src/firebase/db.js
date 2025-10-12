@@ -12,7 +12,7 @@ import {
   setDoc,
   updateDoc,
 } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage"; 
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 // -----------------------------------------------------------------------------
 // USER LOCATION FUNCTIONS
@@ -41,7 +41,7 @@ export async function updateUserGeo(uid, { lat, lng, radiusKm = 5 }) {
       useDeviceLocation: true,
       geoUpdatedAt: serverTimestamp(),
     },
-    { merge: true }
+    { merge: true },
   );
 }
 
@@ -50,7 +50,7 @@ export async function clearUserGeo(uid) {
   await setDoc(
     doc(db, "users", uid),
     { useDeviceLocation: false },
-    { merge: true }
+    { merge: true },
   );
 }
 
@@ -77,7 +77,10 @@ export async function createItem(ownerId, input) {
 
   // Upload images to Firebase Storage
   for (const file of imageFiles) {
-    const storageRef = ref(storage, `items/${ownerId}/${Date.now()}_${file.name}`);
+    const storageRef = ref(
+      storage,
+      `items/${ownerId}/${Date.now()}_${file.name}`,
+    );
     await uploadBytes(storageRef, file);
     const url = await getDownloadURL(storageRef);
     photoUrls.push(url);
@@ -94,7 +97,7 @@ export async function createItem(ownerId, input) {
     title: input.title.trim(),
     shortDescription: input.shortDescription.trim(),
     category: input.category || "General",
-    photoUrls, 
+    photoUrls,
     city: input.city || "",
     address: input.address || "",
     location: {
@@ -104,6 +107,7 @@ export async function createItem(ownerId, input) {
     status: "Available",
     isFree: true,
     createdAt: serverTimestamp(),
+    price: input.price ? parseFloat(input.price) : 0,
   };
 
   await addDoc(collection(db, "items"), payload);
@@ -117,12 +121,12 @@ export async function getItemsByCity(city) {
         itemsRef,
         where("city", "==", city),
         where("status", "==", "Available"),
-        orderBy("createdAt", "desc")
+        orderBy("createdAt", "desc"),
       )
     : query(
         itemsRef,
         where("status", "==", "Available"),
-        orderBy("createdAt", "desc")
+        orderBy("createdAt", "desc"),
       );
 
   const snap = await getDocs(q);
@@ -151,7 +155,7 @@ export async function createBorrowRequest(borrowerId, params) {
 export async function getBorrowRequestsByBorrower(borrowerId) {
   const q = query(
     collection(db, "borrowRequests"),
-    where("borrowerId", "==", borrowerId)
+    where("borrowerId", "==", borrowerId),
   );
   const snap = await getDocs(q);
 
@@ -177,8 +181,7 @@ export async function getBorrowRequestsByBorrower(borrowerId) {
         address: itemData.address || "",
         location: itemData.location || null,
       };
-
-    })
+    }),
   );
 
   return requests;
@@ -189,14 +192,18 @@ export async function getBorrowRequestsByOwner(ownerId) {
   const q = query(
     collection(db, "borrowRequests"),
     where("ownerId", "==", ownerId),
-    orderBy("createdAt", "desc")
+    orderBy("createdAt", "desc"),
   );
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
 // Update request status (Accept / Deny)
-export async function updateBorrowRequestStatus(requestId, status, extraData = {}) {
+export async function updateBorrowRequestStatus(
+  requestId,
+  status,
+  extraData = {},
+) {
   const ref = doc(db, "borrowRequests", requestId);
   await updateDoc(ref, {
     status,

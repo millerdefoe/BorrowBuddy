@@ -90,7 +90,12 @@ export default function Home() {
         // Only compute distance if item has geo info (optional future feature)
         const d =
           locChecked && userLoc && it.location
-            ? haversine(userLoc.lat, userLoc.lng, it.location.lat, it.location.lng)
+            ? haversine(
+                userLoc.lat,
+                userLoc.lng,
+                it.location.lat,
+                it.location.lng,
+              )
             : null;
         return { ...it, distanceKm: d };
       })
@@ -122,26 +127,26 @@ export default function Home() {
             <Sort />
             <Link
               to="/listings"
-              className="rounded-md bg-blue-500 px-4 py-2 text-white hover:bg-blue-600 w-fit"
+              className="w-fit rounded-md bg-blue-500 px-4 py-2 text-white hover:bg-blue-600"
             >
               Go to My Listings
             </Link>
-             <Link
+            <Link
               to="/requests"
-              className="rounded-md bg-green-500 px-4 py-2 text-white hover:bg-green-600 w-fit"
+              className="w-fit rounded-md bg-green-500 px-4 py-2 text-white hover:bg-green-600"
             >
               View My Requests
             </Link>
           </div>
 
           {isLoadingItems ? (
-            <p className="text-gray-600 text-sm mt-6">Loading items...</p>
+            <p className="mt-6 text-sm text-gray-600">Loading items...</p>
           ) : visible.length === 0 ? (
-            <p className="text-gray-500 text-sm mt-6">
+            <p className="mt-6 text-sm text-gray-500">
               No items available at the moment.
             </p>
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fit,_minmax(250px,_1fr))] gap-4 items-start">
+            <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(250px,300px))] justify-start gap-6">
               {visible.map((it) => (
                 <DisplayCard
                   key={it.id}
@@ -150,11 +155,14 @@ export default function Home() {
                   ownerName={it.ownerName || "Lender"}
                   ownerEmail={it.ownerEmail}
                   address={it.address}
-                  image={Array.isArray(it.photoUrls) ? it.photoUrls[0] : it.photoUrl}
+                  image={
+                    Array.isArray(it.photoUrls) ? it.photoUrls[0] : it.photoUrl
+                  }
                   title={it.title}
                   desc={it.shortDescription}
                   lat={it.location?.lat}
                   lng={it.location?.lng}
+                  price={it.price}
                 />
               ))}
             </div>

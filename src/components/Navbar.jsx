@@ -64,9 +64,9 @@ export default function Navbar() {
         <Link
           draggable={false}
           className="flex items-center justify-center py-1 transition hover:bg-gray-100 md:rounded-sm md:p-2"
-          to="/products"
+          to="/listings"
         >
-          Products
+          Listings
         </Link>
         <Link
           draggable={false}
@@ -85,9 +85,9 @@ export default function Navbar() {
         <Link
           draggable={false}
           className="flex max-w-24 items-center justify-center justify-self-center rounded-sm bg-green-600 px-4 py-2 !text-gray-50 transition hover:bg-green-700 active:bg-green-800"
-          to="/profile"
+          to="/requests"
         >
-          Profile
+          Requests
         </Link>
       </div>
     </nav>
