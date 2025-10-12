@@ -1,7 +1,6 @@
 import { useState } from "react";
 
-export default function SortItem({ label }) {
-  const [selected, setSelected] = useState(false);
+export default function SortItem({ label, selected, onSelect }) {
   const CheckIcon = () => (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -18,9 +17,9 @@ export default function SortItem({ label }) {
       className={`flex cursor-pointer items-center justify-center gap-1 rounded-sm py-1 pr-2 pl-1 text-sm transition ${
         selected ? "bg-gray-700 text-neutral-50" : "bg-gray-100 text-gray-600"
       }`}
-      onClick={() => setSelected(!selected)}
+      onClick={onSelect}
     >
-      <CheckIcon></CheckIcon>
+      <CheckIcon />
       {label}
     </button>
   );

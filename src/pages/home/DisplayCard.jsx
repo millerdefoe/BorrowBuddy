@@ -4,6 +4,8 @@ import { useFavourites } from "@/src/firebase/favourites";
 import { getAuth } from "firebase/auth";
 import { createBorrowRequest } from "@/src/firebase/db";
 import { sendEmail } from "@/src/utils/email";
+import { doc, updateDoc, increment } from "firebase/firestore";
+import { db } from "./../../firebase/firebase";
 
 export default function DisplayCard({
   itemId, // Firestore document ID
@@ -29,10 +31,20 @@ export default function DisplayCard({
   // Favourites hook
   const { optimistic, saving, onHeartClick } = useFavourites(itemId);
 
-  const handleHeartClick = (e) => {
+  const handleHeartClick = async (e) => {
     if (onHeartClick) {
       console.log("Heart clicked!");
-      onHeartClick(itemId); // Call the function to toggle the favourite state
+      onHeartClick(itemId);
+
+      const itemRef = doc(db, "items", itemId);
+      try {
+        await updateDoc(itemRef, {
+          favouritesCount: optimistic ? increment(-1) : increment(1),
+        });
+      } catch (err) {
+        console.error("Failed to update favourites count:", err);
+      }
+      // -------------------------------
     } else {
       console.error("onHeartClick is not defined!");
     }

@@ -108,6 +108,7 @@ export async function createItem(ownerId, input) {
     isFree: true,
     createdAt: serverTimestamp(),
     price: input.price ? parseFloat(input.price) : 0,
+    favouritesCount: 0,
   };
 
   await addDoc(collection(db, "items"), payload);
