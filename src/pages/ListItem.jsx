@@ -6,18 +6,15 @@ import { auth } from "../firebase/firebase";
 export default function ListItem() {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
-  const addressInputRef = useRef(null); 
+  const addressInputRef = useRef(null);
 
   const [form, setForm] = useState({
     title: "",
     shortDescription: "",
     category: "",
-<<<<<<< HEAD
     address: "",
-=======
     city: "",
     price: "",
->>>>>>> 14a210e (add price to listing)
   });
 
   const [images, setImages] = useState([]);
@@ -42,7 +39,7 @@ export default function ListItem() {
 
     const autocomplete = new window.google.maps.places.Autocomplete(
       addressInputRef.current,
-      { types: ["geocode"] }
+      { types: ["geocode"] },
     );
 
     autocomplete.addListener("place_changed", () => {
@@ -93,7 +90,7 @@ export default function ListItem() {
   async function geocodeAddress(address) {
     const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
     const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
-      address
+      address,
     )}&key=${apiKey}`;
 
     try {
@@ -126,7 +123,6 @@ export default function ListItem() {
     }
 
     try {
-<<<<<<< HEAD
       const geo = await geocodeAddress(form.address.trim());
 
       if (!geo) {
@@ -142,10 +138,6 @@ export default function ListItem() {
         ownerEmail: user.email,
       });
 
-=======
-      // send actual files to backend
-      await createItem(user.uid, { ...form, images, ownerEmail: user.email });
->>>>>>> 14a210e (add price to listing)
       alert("Item listed successfully!");
       navigate("/listings");
     } catch (err) {
