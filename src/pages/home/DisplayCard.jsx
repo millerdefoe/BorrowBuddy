@@ -16,6 +16,7 @@ export default function DisplayCard({
   ownerId,        // needed for notifications
   ownerEmail,     // lender email
   // Optional distance props
+  address,
   showDistance = false,
   userLoc = null,
   lat,
@@ -50,7 +51,7 @@ export default function DisplayCard({
     try {
       setLoading(true);
 
-      // ✅ 1. Save request to Firestore (include borrowerEmail)
+      // Save request to Firestore (include borrowerEmail)
       await createBorrowRequest(user.uid, {
         borrowerEmail: user.email,
         itemId,
@@ -58,7 +59,7 @@ export default function DisplayCard({
         note,
       });
 
-      // ✅ 2. Send email to lender
+      // Send email to lender
       await sendEmail(import.meta.env.VITE_EMAILJS_TEMPLATE_REQUEST, {
         to_email: ownerEmail,
         item_title: title,
@@ -102,9 +103,15 @@ export default function DisplayCard({
           </button>
         </div>
         <p className="text-sm text-neutral-500">{desc}</p>
-        {distance && (
-          <p className="mt-1 text-xs text-gray-500">📍 {distance} km away</p>
+        {(lat && lng) && (
+          <button
+            onClick={() => openInGoogleMaps(lat, lng, address)}
+            className="text-xs text-blue-600 hover:underline mt-1 self-start"
+          >
+            View on Google Maps
+          </button>
         )}
+
       </div>
 
       <p className="self-end text-sm font-semibold">${price}</p>
@@ -158,7 +165,6 @@ export default function DisplayCard({
   );
 }
 
-// Heart icon (cleaned)
 function HeartIcon({ active }) {
   return (
     <svg
@@ -176,6 +182,19 @@ function HeartIcon({ active }) {
     </svg>
   );
 }
+
+function openInGoogleMaps(lat, lng, address = "") {
+  if (!lat || !lng) {
+    alert("Location not available for this listing.");
+    return;
+  }
+
+  // If address is available, include it for better display
+  const destination = address ? encodeURIComponent(address) : `${lat},${lng}`;
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${destination}`;
+  window.open(mapsUrl, "_blank"); // opens in new tab
+}
+
 
 // Distance utility
 function haversine(lat1, lon1, lat2, lon2) {

@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { createItem } from "../firebase/db";
 import { auth } from "../firebase/firebase";
@@ -6,18 +6,47 @@ import { auth } from "../firebase/firebase";
 export default function ListItem() {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
+  const addressInputRef = useRef(null); 
 
   const [form, setForm] = useState({
     title: "",
     shortDescription: "",
     category: "",
-    city: "",
+    address: "",
   });
 
-  const [images, setImages] = useState([]); // actual File objects
-  const [previews, setPreviews] = useState([]); // image preview URLs
+  const [images, setImages] = useState([]);
+  const [previews, setPreviews] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Load Google Maps Places API
+  useEffect(() => {
+    if (window.google && window.google.maps) return;
+    const script = document.createElement("script");
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${
+      import.meta.env.VITE_GOOGLE_MAPS_API_KEY
+    }&libraries=places`;
+    script.async = true;
+    document.body.appendChild(script);
+  }, []);
+
+  // Attach Autocomplete to address input
+  useEffect(() => {
+    if (!window.google || !window.google.maps) return;
+
+    const autocomplete = new window.google.maps.places.Autocomplete(
+      addressInputRef.current,
+      { types: ["geocode"] }
+    );
+
+    autocomplete.addListener("place_changed", () => {
+      const place = autocomplete.getPlace();
+      if (place.formatted_address) {
+        setForm((prev) => ({ ...prev, address: place.formatted_address }));
+      }
+    });
+  }, [window.google]);
 
   // Handle input field changes
   const handleChange = (e) => {
@@ -33,7 +62,7 @@ export default function ListItem() {
     handleFiles(files);
   };
 
-  // Handle file input manually
+  // Handle manual file input
   const handleFileInputChange = (e) => {
     const files = Array.from(e.target.files);
     handleFiles(files);
@@ -55,6 +84,30 @@ export default function ListItem() {
     setPreviews((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // Geocode address on submit
+  async function geocodeAddress(address) {
+    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
+      address
+    )}&key=${apiKey}`;
+
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (data.status === "OK" && data.results.length > 0) {
+        const { lat, lng } = data.results[0].geometry.location;
+        return { lat, lng };
+      } else {
+        console.error("Geocoding failed:", data.status);
+        return null;
+      }
+    } catch (err) {
+      console.error("Geocoding error:", err);
+      return null;
+    }
+  }
+
   // Submit form
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -68,8 +121,21 @@ export default function ListItem() {
     }
 
     try {
-      // send actual files to backend
-      await createItem(user.uid, { ...form, images,  ownerEmail: user.email, });
+      const geo = await geocodeAddress(form.address.trim());
+
+      if (!geo) {
+        alert("Couldn't determine location. Please enter a valid address.");
+        setIsSubmitting(false);
+        return;
+      }
+
+      await createItem(user.uid, {
+        ...form,
+        ...geo,
+        images,
+        ownerEmail: user.email,
+      });
+
       alert("Item listed successfully!");
       navigate("/listings");
     } catch (err) {
@@ -145,20 +211,21 @@ export default function ListItem() {
             />
           </div>
 
-          {/* City */}
+          {/* Address (Autocomplete) */}
           <div className="flex w-full flex-col gap-2">
-            <label htmlFor="city" className="text-sm font-medium">
-              City
+            <label htmlFor="address" className="text-sm font-medium">
+              Location
             </label>
             <input
-              id="city"
+              ref={addressInputRef} // ✅ attach ref
+              id="address"
               required
               type="text"
-              name="city"
-              value={form.city}
+              name="address"
+              value={form.address || ""}
               onChange={handleChange}
               className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:ring-1 focus:ring-neutral-500"
-              placeholder="Where is this item located?"
+              placeholder="Start typing your address..."
             />
           </div>
 

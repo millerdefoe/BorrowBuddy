@@ -91,6 +91,15 @@ export default function Requests() {
                     “{req.note}”
                   </p>
                 )}
+                {req.location && req.location.lat && req.location.lng && (
+                  <button
+                    onClick={() => openInGoogleMaps(req.location.lat, req.location.lng, req.address)}
+                    className="text-xs text-blue-600 hover:underline mt-2 self-start"
+                  >
+                    View on Google Maps
+                  </button>
+                )}
+
               </div>
             ))}
           </div>
@@ -98,4 +107,14 @@ export default function Requests() {
       </div>
     </div>
   );
+}
+
+function openInGoogleMaps(lat, lng, address = "") {
+  if (!lat || !lng) {
+    alert("Location not available for this listing.");
+    return;
+  }
+  const destination = address ? encodeURIComponent(address) : `${lat},${lng}`;
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${destination}`;
+  window.open(mapsUrl, "_blank");
 }

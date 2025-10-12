@@ -89,8 +89,8 @@ export default function Home() {
       .map((it) => {
         // Only compute distance if item has geo info (optional future feature)
         const d =
-          locChecked && userLoc && it.geo
-            ? haversine(userLoc.lat, userLoc.lng, it.geo.lat, it.geo.lng)
+          locChecked && userLoc && it.location
+            ? haversine(userLoc.lat, userLoc.lng, it.location.lat, it.location.lng)
             : null;
         return { ...it, distanceKm: d };
       })
@@ -149,9 +149,12 @@ export default function Home() {
                   ownerId={it.ownerId}
                   ownerName={it.ownerName || "Lender"}
                   ownerEmail={it.ownerEmail}
+                  address={it.address}
                   image={Array.isArray(it.photoUrls) ? it.photoUrls[0] : it.photoUrl}
                   title={it.title}
                   desc={it.shortDescription}
+                  lat={it.location?.lat}
+                  lng={it.location?.lng}
                 />
               ))}
             </div>

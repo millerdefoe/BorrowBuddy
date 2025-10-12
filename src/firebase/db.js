@@ -95,7 +95,12 @@ export async function createItem(ownerId, input) {
     shortDescription: input.shortDescription.trim(),
     category: input.category || "General",
     photoUrls, 
-    city: input.city,
+    city: input.city || "",
+    address: input.address || "",
+    location: {
+      lat: input.lat || null,
+      lng: input.lng || null,
+    },
     status: "Available",
     isFree: true,
     createdAt: serverTimestamp(),
@@ -153,20 +158,26 @@ export async function getBorrowRequestsByBorrower(borrowerId) {
   const requests = await Promise.all(
     snap.docs.map(async (d) => {
       const data = d.data();
-      let itemPhotoUrls = [];
+      let itemData = {};
 
-      // Fetch linked item to get its photoUrls
+      // Fetch linked item to get its extra info (photos + address + location)
       try {
         const itemDoc = await getDoc(doc(db, "items", data.itemId));
         if (itemDoc.exists()) {
-          const itemData = itemDoc.data();
-          itemPhotoUrls = itemData.photoUrls || [];
+          itemData = itemDoc.data();
         }
       } catch (err) {
-        console.error("Error fetching item photos:", err);
+        console.error("Error fetching item data:", err);
       }
 
-      return { id: d.id, ...data, photoUrls: itemPhotoUrls };
+      return {
+        id: d.id,
+        ...data,
+        photoUrls: itemData.photoUrls || [],
+        address: itemData.address || "",
+        location: itemData.location || null,
+      };
+
     })
   );
 
