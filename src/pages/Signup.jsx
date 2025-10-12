@@ -1,17 +1,112 @@
-import React, { useState } from "react";
+// src/pages/Signup.jsx
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
-import { auth, db } from "../firebase/firebase.js";
-import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import Logo from "../components/Logo.jsx";
-import { Label } from "@/components/ui/label.jsx";
-import { Input } from "@/components/ui/input.jsx";
-import { Checkbox } from "@/components/ui/checkbox.jsx";
-import { Button } from "@/components/ui/button.jsx";
 import { toast } from "sonner";
+
+import { signUp } from "../firebase/auth.js";
+import { signInWithGoogle, signInWithFacebook, db } from "../firebase/firebase.js";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+
+import GoogleLogo from "../assets/Google.png";
+import FacebookLogo from "../assets/Facebook.png";
+
+/* Scoped CSS */
+const LOCAL_CSS = `
+.signup-surface {
+  --bb-bg: #ffffff;
+  --bb-text: #111827;
+  --bb-line: #e5e7eb;
+  --bb-card: #ffffff;
+  --bb-primary: #93c5fd; /* light blue */
+}
+.signup-page {
+  min-height: 100vh;
+  background: var(--bb-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 8vh 16px 16px;
+  gap: 12px;
+}
+.signup-brand { display: flex; align-items: center; gap: 10px; }
+.signup-card {
+  width: min(500px, 100%);
+  background: var(--bb-card);
+  border: 1px solid var(--bb-line);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 12px 32px rgba(0,0,0,.06);
+  padding: 24px;
+}
+
+/* White controls */
+.signup .inp {
+  background: #fff !important;
+  color: #111827 !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 12px !important;
+  padding: 10px 14px !important;
+}
+.signup .field { display: grid; gap: 8px; }
+
+/* Buttons */
+.signup .btn {
+  background: #fff;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.signup .btn:disabled { opacity: .7; cursor: not-allowed; }
+.signup .btn--primary {
+  background: var(--bb-primary);
+  border-color: var(--bb-primary);
+  color: #111827;
+}
+.signup .btn-social {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+
+/* Password row like Login */
+.signup .pwd-row { display: flex; gap: 8px; align-items: center; }
+.signup .pwd-toggle {
+  background: #fff;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 0 14px;
+  height: 42px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Terms row + muted text */
+.signup .terms-row { display: flex; gap: 10px; align-items: center; font-size: 14px; color: #111827; }
+
+.signup .muted { color: #9ca3af; }
+.signup .link { color: #2563eb; text-decoration: none; }
+.signup .link:hover { text-decoration: underline; }
+
+/* Logo fallback */
+.bb-logo {
+  width: 42px; height: 42px;
+  display: grid; place-items: center;
+  border-radius: 10px;
+  background: #16a34a;
+  color: #f8fafc;
+  padding: 6px;
+}
+`;
 
 export default function Signup() {
   const [name, setName] = useState("");
+  const [city, setCity] = useState("");
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [show, setShow] = useState(false);
@@ -20,180 +115,153 @@ export default function Signup() {
   const [err, setErr] = useState("");
   const navigate = useNavigate();
 
-  const canSubmit =
-    name.trim() && email.trim() && pw.length >= 6 && agree && !loading;
+  const canSubmit = name.trim() && city.trim() && email.trim() && pw.length >= 6 && agree && !loading;
 
-  const friendlyError = (code, message) => {
+  const msg = (code, fallback) => {
     switch (code) {
-      case "auth/invalid-email":
-        return "Please enter a valid email address.";
-      case "auth/email-already-in-use":
-        return "This email is already registered.";
-      case "auth/weak-password":
-        return "Password is too weak (min 6 characters).";
-      default:
-        return message || "Failed to sign up.";
+      case "auth/invalid-email": return "Please enter a valid email address.";
+      case "auth/email-already-in-use": return "There’s already an account with this email.";
+      case "auth/weak-password": return "Password should be at least 6 characters.";
+      case "auth/network-request-failed": return "Network error. Check your connection.";
+      default: return fallback || "Something went wrong. Try again.";
     }
   };
 
-  const onSubmit = async (e) => {
+  async function handleEmailSignup(e) {
     e.preventDefault();
     if (!canSubmit) return;
     setErr("");
-    setLoading(true);
     try {
-      const cred = await createUserWithEmailAndPassword(auth, email.trim(), pw);
-      await updateProfile(cred.user, { displayName: name.trim() });
-
-      //  Create Firestore user document
-      await setDoc(doc(db, "users", cred.user.uid), {
-        uid: cred.user.uid,
-        name: name.trim(),
-        email: email.trim(),
-        city: null,
-        createdAt: serverTimestamp(),
-      });
-
-      navigate("/home");
+      setLoading(true);
+      const user = await signUp(name.trim(), email.trim(), pw);
+      const extras = { city: city.trim(), acceptedTermsAt: serverTimestamp() };
+      await setDoc(doc(db, "users", user.uid), extras, { merge: true });
+      toast.success("Account created");
+      navigate("/profile/edit", { replace: true });
     } catch (e) {
-      setErr(friendlyError(e?.code, e?.message));
-      toast.error("An error has occurred.", {
-        description: friendlyError(e?.code, e?.message),
-        style: {
-          backgroundColor: "#f87171",
-          color: "white",
-          border: "1px solid #dc2626",
-        },
-      });
+      const m = msg(e.code, e.message);
+      setErr(m);
+      toast.error(m);
     } finally {
       setLoading(false);
     }
-  };
+  }
+
+  async function handleGoogle() {
+    setErr("");
+    try {
+      setLoading(true);
+      const user = await signInWithGoogle();
+      const extras = {};
+      if (city.trim()) extras.city = city.trim();
+      if (agree) extras.acceptedTermsAt = serverTimestamp();
+      if (Object.keys(extras).length) await setDoc(doc(db, "users", user.uid), extras, { merge: true });
+      toast.success("Account created");
+      navigate("/profile/edit", { replace: true });
+    } catch (e) {
+      const m = msg(e.code, e.message);
+      setErr(m);
+      toast.error(m);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleFacebook() {
+    setErr("");
+    try {
+      setLoading(true);
+      const user = await signInWithFacebook();
+      const extras = {};
+      if (city.trim()) extras.city = city.trim();
+      if (agree) extras.acceptedTermsAt = serverTimestamp();
+      if (Object.keys(extras).length) await setDoc(doc(db, "users", user.uid), extras, { merge: true });
+      toast.success("Account created");
+      navigate("/profile/edit", { replace: true });
+    } catch (e) {
+      const m = msg(e.code, e.message);
+      setErr(m);
+      toast.error(m);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const brandText = { fontWeight: 800, fontSize: 24, letterSpacing: "-.02em", color: "#111827" };
+  const sep = { border: 0, borderTop: "1px solid #e5e7eb", margin: "16px 0" };
 
   return (
-    <div className="grid justify-items-center gap-8 px-4 py-10">
-      <div className="flex items-center gap-1">
-        <Logo></Logo>
-        <p className="text-3xl font-semibold">BorrowBuddy</p>
-      </div>
-      <div className="grid w-full gap-2">
-        <form
-          className="mx-auto grid w-full max-w-[500px] justify-items-center gap-4 rounded-md border-1 border-neutral-600 p-4 shadow-md md:gap-6"
-          onSubmit={onSubmit}
-        >
-          <p className="text-xl">Create account</p>
+    <div className="signup signup-surface">
+      <style>{LOCAL_CSS}</style>
 
-          <div className="flex w-full flex-col gap-2">
-            <Label htmlFor="name">Full name</Label>
-            <Input
-              id="name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Your name"
-              required
-            />
-          </div>
+      <div className="signup-page">
+        <div className="signup-brand">
+          <Logo className="bb-logo" />
+          <div style={brandText}>BorrowBuddy</div>
+        </div>
 
-          <div className="flex w-full flex-col gap-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              autoComplete="username"
-              required
-            />
-          </div>
+        <div className="signup-card">
+          <h2 style={{ margin: "4px 0 16px", textAlign: "center", fontSize: 20, color: "#111827" }}>
+            Create account
+          </h2>
 
-          <div className="flex w-full flex-col gap-2">
-            <Label htmlFor="password">Create password</Label>
-            <div className="relative">
-              <Input
-                id="password"
-                type={show ? "text" : "password"}
-                value={pw}
-                onChange={(e) => setPw(e.target.value)}
-                placeholder="••••••••"
-                autoComplete="new-password"
-                required
-                minLength={6}
-              />
-              <button
-                type="button"
-                onClick={() => setShow((s) => !s)}
-                aria-label={show ? "Hide password" : "Show password"}
-                className="absolute top-0 right-3 bottom-0 m-auto h-4 w-4"
-              >
-                {show ? (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="16"
-                    fill="currentColor"
-                    viewBox="0 0 16 16"
-                    className="cursor-pointer"
-                  >
-                    <path d="M13.359 11.238C15.06 9.72 16 8 16 8s-3-5.5-8-5.5a7 7 0 0 0-2.79.588l.77.771A6 6 0 0 1 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755q-.247.248-.517.486z" />
-                    <path d="M11.297 9.176a3.5 3.5 0 0 0-4.474-4.474l.823.823a2.5 2.5 0 0 1 2.829 2.829zm-2.943 1.299.822.822a3.5 3.5 0 0 1-4.474-4.474l.823.823a2.5 2.5 0 0 0 2.829 2.829" />
-                    <path d="M3.35 5.47q-.27.24-.518.487A13 13 0 0 0 1.172 8l.195.288c.335.48.83 1.12 1.465 1.755C4.121 11.332 5.881 12.5 8 12.5c.716 0 1.39-.133 2.02-.36l.77.772A7 7 0 0 1 8 13.5C3 13.5 0 8 0 8s.939-1.721 2.641-3.238l.708.709zm10.296 8.884-12-12 .708-.708 12 12z" />
-                  </svg>
-                ) : (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="16"
-                    fill="currentColor"
-                    viewBox="0 0 16 16"
-                    className="cursor-pointer"
-                  >
-                    <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8M1.173 8a13 13 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5s3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5s-3.879-1.168-5.168-2.457A13 13 0 0 1 1.172 8z" />
-                    <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0" />
-                  </svg>
-                )}
-              </button>
+          {err && <div style={{ color: "crimson", fontSize: 14, marginBottom: 8 }}>{err}</div>}
+
+          <form onSubmit={handleEmailSignup} style={{ display: "grid", gap: 12, width: "100%" }}>
+            <div className="field">
+              <label htmlFor="name">Full name</label>
+              <input id="name" className="inp" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />
             </div>
-          </div>
 
-          <div className="flex items-center gap-3">
-            <Checkbox
-              id="terms"
-              checked={agree}
-              onCheckedChange={(e) => setAgree(!agree)}
-              className={"cursor-pointer"}
-            />
-            <Label htmlFor="terms">
-              I agree to the terms of use and privacy policy.
-            </Label>
-          </div>
+            <div className="field">
+              <label htmlFor="city">City</label>
+              <input id="city" className="inp" placeholder="City (e.g., Gothenburg)" value={city} onChange={(e) => setCity(e.target.value)} required />
+            </div>
 
-          <Button
-            type="submit"
-            variant="outline"
-            disabled={!agree}
-            className={`w-full bg-green-500 font-semibold text-neutral-50 ${agree ? "cursor-pointer hover:bg-green-600 hover:text-neutral-50 active:bg-green-700 active:text-neutral-50" : ""}`}
-          >
-            {loading ? "Creating…" : "Create account"}
-          </Button>
-        </form>
+            <div className="field">
+              <label htmlFor="email">Email</label>
+              <input id="email" className="inp" placeholder="you@example.com" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+            </div>
 
-        <div className="mx-auto grid w-full max-w-[500px]">
-          <div className="my-4 flex items-center">
-            <div className="flex-1 border-t border-gray-300"></div>
-            <span className="px-4">Already have an account?</span>
-            <div className="flex-1 border-t border-gray-300"></div>
+            <div className="field">
+              <label htmlFor="password">Create password</label>
+              <div className="pwd-row">
+                <input id="password" className="inp" placeholder="••••••••" type={show ? "text" : "password"} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" minLength={6} required style={{ flex: 1 }} />
+                <button type="button" onClick={() => setShow((s) => !s)} className="pwd-toggle" aria-pressed={show}>
+                  {show ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
+
+            <label htmlFor="agree" className="terms-row">
+              <input id="agree" type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} required />
+              <span>
+                I agree to the <Link to="/terms">terms of use</Link> and <Link to="/privacy">privacy policy</Link>.
+              </span>
+            </label>
+
+            <button type="submit" className="btn btn--primary" disabled={!canSubmit}>
+              {loading ? "Creating account…" : "Create account"}
+            </button>
+
+            <div style={{ fontSize: 14 }}>
+              <span className="muted">Already have an account?</span>{" "}
+              <Link to="/login" className="link">Log in</Link>
+            </div>
+          </form>
+
+          <hr style={sep} />
+
+          <div style={{ display: "grid", gap: 10, width: "100%" }}>
+            <button onClick={handleGoogle} className="btn btn-social" disabled={loading}>
+              {GoogleLogo && <img src={GoogleLogo} alt="" width={18} height={18} loading="lazy" decoding="async" />}
+              Continue with Google
+            </button>
+            <button onClick={handleFacebook} className="btn btn-social" disabled={loading}>
+              {FacebookLogo && <img src={FacebookLogo} alt="" width={18} height={18} loading="lazy" decoding="async" />}
+              Continue with Facebook
+            </button>
           </div>
-          <Button type="button" variant="outline" className="cursor-pointer">
-            <Link
-              to="/login"
-              aria-label="Sign in to your account"
-              className="w-full max-w-[400px] min-w-[200px]"
-            >
-              Sign in
-            </Link>
-          </Button>
         </div>
       </div>
     </div>

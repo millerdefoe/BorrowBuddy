@@ -1,51 +1,191 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    /* --------------------------- helper functions --------------------------- */
     function isSignedIn() { return request.auth != null; }
     function isOwner(ownerId) { return isSignedIn() && request.auth.uid == ownerId; }
+
+    /* -------------------------------- feedback ------------------------------ */
     match /feedback/{feedbackId} {
-      allow read, write: if request.auth != null;
-    }
-    // Deny all other writes
-    match /{document=**} {
-      allow read: if false;
-      allow write: if false;
+      allow read, write: if isSignedIn();
     }
 
-
+    /* --------------------------------- users -------------------------------- */
     match /users/{uid} {
       allow read: if isOwner(uid);
+      // Document must include uid == request.auth.uid on create
       allow create: if isOwner(request.resource.data.uid);
       allow update: if isOwner(uid);
       allow delete: if false;
+
+      /* ---------------------------- favourites subcol ---------------------------- */
+      match /favourites/{itemId} {
+        allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
     }
 
+    /* --------------------------------- items -------------------------------- */
     match /items/{itemId} {
       allow read: if true;
-      allow create: if isOwner(request.resource.data.ownerId);
+
+      // Keep your stricter validation for creates
+      allow create: if isOwner(request.resource.data.ownerId)
+                    && request.resource.data.isFree == true
+                    && request.resource.data.title is string
+                    && request.resource.data.shortDescription is string
+                    && request.resource.data.city is string;
+
       allow update: if isOwner(resource.data.ownerId);
       allow delete: if isOwner(resource.data.ownerId);
     }
 
+    /* ---------------------------- borrowRequests ---------------------------- */
     match /borrowRequests/{rid} {
+      // Only borrower/owner can read the request
       allow read: if isOwner(resource.data.borrowerId) || isOwner(resource.data.ownerId);
-      
-      // Borrower can create new requests
+
+      // Borrower creates with full shape + dates, status must start as "Pending"
       allow create: if isOwner(request.resource.data.borrowerId)
                     && request.resource.data.status == "Pending"
+                    && request.resource.data.startDate is timestamp
+                    && request.resource.data.endDate is timestamp
                     && request.resource.data.itemId is string
                     && request.resource.data.ownerId is string;
 
-      // Lender can update the status of requests for their items
+      // Owner may update ONLY the status to Accepted/Denied; lock all other fields
       allow update: if isOwner(resource.data.ownerId)
-                    && request.resource.data.status in ["Accepted", "Denied"];
+                    && request.resource.data.status in ["Accepted", "Denied"]
+                    && request.resource.data.itemId == resource.data.itemId
+                    && request.resource.data.ownerId == resource.data.ownerId
+                    && request.resource.data.borrowerId == resource.data.borrowerId
+                    && request.resource.data.startDate == resource.data.startDate
+                    && request.resource.data.endDate == resource.data.endDate;
 
-      // Still no one can delete requests
+      // No deletes
       allow delete: if false;
     }
-    match /users/{uid}/favourites/{itemId} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+    /* --------------------------------- forum -------------------------------- */
+    match /forumPosts/{postId} {
+
+      // Community-only access
+      allow read: if isSignedIn();
+
+      // Create a post (basic field validation; imageUrl optional)
+      allow create: if isSignedIn()
+                    && request.resource.data.authorId == request.auth.uid
+                    && request.resource.data.authorName is string
+                    && request.resource.data.title is string
+                    && request.resource.data.body is string
+                    && request.resource.data.city is string
+                    && request.resource.data.likeCount is int
+                    && (request.resource.data.imageUrl == null
+                        || request.resource.data.imageUrl is string);
+
+      // Author can edit; others can only change likeCount consistently with /likes/{uid}
+      allow update: if
+        isOwner(resource.data.authorId)
+        ||
+        (
+          isSignedIn()
+          && request.resource.data.authorId == resource.data.authorId
+          && request.resource.data.authorName == resource.data.authorName
+          && request.resource.data.title == resource.data.title
+          && request.resource.data.body == resource.data.body
+          && request.resource.data.city == resource.data.city
+          && request.resource.data.imageUrl == resource.data.imageUrl
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (
+            (request.resource.data.likeCount == resource.data.likeCount + 1
+             && exists(/databases/$(database)/documents/forumPosts/$(postId)/likes/$(request.auth.uid)))
+            ||
+            (request.resource.data.likeCount == resource.data.likeCount - 1
+             && !exists(/databases/$(database)/documents/forumPosts/$(postId)/likes/$(request.auth.uid)))
+          )
+        );
+
+      allow delete: if isOwner(resource.data.authorId);
+
+      // Comments
+      match /comments/{commentId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn()
+                      && request.resource.data.authorId == request.auth.uid
+                      && request.resource.data.authorName is string
+                      && request.resource.data.body is string;
+        allow delete: if isOwner(resource.data.authorId);
+        allow update: if false;
+
+        // Replies
+        match /replies/{replyId} {
+          allow read: if isSignedIn();
+          allow create: if isSignedIn()
+                        && request.resource.data.authorId == request.auth.uid
+                        && request.resource.data.authorName is string
+                        && request.resource.data.body is string;
+          allow delete: if isOwner(resource.data.authorId);
+          allow update: if false;
+        }
+      }
+
+      // Likes (doc id = liker UID)
+      match /likes/{uid} {
+        allow read: if isSignedIn();
+        allow create, delete: if isSignedIn() && request.auth.uid == uid;
+        allow update: if false;
+      }
     }
 
+    /* ------------------------------- notifications ------------------------------- */
+    match /notifications/{nid} {
+      // Only the intended recipient can read
+      allow read: if isOwner(resource.data.recipientId);
+
+      // Signed-in sender creates a valid notification targeting the right recipient
+      allow create: if isSignedIn()
+                    && request.resource.data.senderId == request.auth.uid
+                    && request.resource.data.recipientId is string
+                    && request.resource.data.recipientId != request.auth.uid
+                    && request.resource.data.type in ["comment","reply"]
+                    && request.resource.data.postId is string
+                    && request.resource.data.createdAt is timestamp
+                    && request.resource.data.read == false
+                    && (
+                      (request.resource.data.type == "comment"
+                       && exists(/databases/$(database)/documents/forumPosts/$(request.resource.data.postId))
+                       && get(/databases/$(database)/documents/forumPosts/$(request.resource.data.postId)).data.authorId
+                            == request.resource.data.recipientId)
+                      ||
+                      (request.resource.data.type == "reply"
+                       && request.resource.data.commentId is string
+                       && exists(/databases/$(database)/documents/forumPosts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId))
+                       && get(/databases/$(database)/documents/forumPosts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.authorId
+                            == request.resource.data.recipientId)
+                    );
+
+      // Only recipient can mark read; lock all other fields
+      allow update: if isOwner(resource.data.recipientId)
+                    && request.resource.data.read == true
+                    && resource.data.read == false
+                    && request.resource.data.readAt is timestamp
+                    && request.resource.data.type == resource.data.type
+                    && request.resource.data.postId == resource.data.postId
+                    && request.resource.data.commentId == resource.data.commentId
+                    && request.resource.data.recipientId == resource.data.recipientId
+                    && request.resource.data.senderId == resource.data.senderId
+                    && request.resource.data.senderName == resource.data.senderName
+                    && request.resource.data.postTitle == resource.data.postTitle
+                    && request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if false;
+    }
+
+    /* ---------------------------- deny-all catch-all ---------------------------- */
+    match /{document=**} {
+      allow read: if false;
+      allow write: if false;
+    }
   }
 }
+

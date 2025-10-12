@@ -139,3 +139,74 @@ body {
   padding: 0;
   min-height: 100%;
 }
+/* ────────────────────────────────────────────────────────────────────────────
+   BorrowBuddy additions (non-conflicting)
+   These extend the theme without overriding Tailwind/shadcn defaults.
+   -------------------------------------------------------------------------- */
+
+:root {
+    /* Your BB tokens */
+    --bb-bg: #f6f7fb;
+    --bb-text: #213547;
+    --bb-muted: #6b7280;
+
+    --bb-line: #e5e7eb;     /* borders, dividers */
+    --bb-card: #ffffff;     /* card/background surfaces */
+
+    --bb-primary: #0ea5e9;  /* links, accents */
+    --bb-danger: #ef4444;
+
+    --bb-radius: 12px;
+    --bb-shadow: 0 1px 2px rgba(0,0,0,0.06), 0 8px 24px rgba(0,0,0,0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bb-bg: #0b0f14;
+        --bb-text: #e5eef5;
+        --bb-muted: #93a3b3;
+
+        --bb-line: #1f2a36;
+        --bb-card: #0f1520;
+
+        --bb-primary: #38bdf8;
+        --bb-danger: #f87171;
+    }
+}
+
+/* Selection color using  primary */
+::selection {
+    /* uses oklch if supported; falls back fine */
+    background: color-mix(in oklch, var(--bb-primary) 25%, transparent);
+}
+
+/* Layout helpers (prefixed to avoid Tailwind conflicts) */
+.bb-container {
+    width: min(1100px, 100%);
+    margin: 0 auto;
+    padding: 16px;
+}
+
+.bb-card {
+    background: var(--bb-card);
+    border: 1px solid var(--bb-line);
+    border-radius: var(--bb-radius);
+    box-shadow: var(--bb-shadow);
+}
+
+/* Divider helper */
+.bb-hr {
+    border: 0;
+    border-top: 1px solid var(--bb-line);
+    margin: 16px 0;
+}
+
+/* Scrollbar (webkit only) */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--bb-line); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #c8d1dc; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* Safe reset additions */
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { min-height: 100%; }

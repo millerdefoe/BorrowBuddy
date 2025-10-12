@@ -1,205 +1,274 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { signInWithEmailAndPassword } from "firebase/auth";
-import { auth, db } from "../firebase/firebase.js";
-import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
-import Logo from "../components/Logo";
+import { auth, signInWithGoogle, signInWithFacebook } from "../firebase/firebase.js";
+import { signIn } from "../firebase/auth.js";
+import GoogleLogo from "../assets/Google.png";
+import FacebookLogo from "../assets/Facebook.png";
+import Logo from "../components/Logo.jsx";
 import { Input } from "@/components/ui/input.jsx";
 import { Label } from "@/components/ui/label.jsx";
-import { Checkbox } from "@/components/ui/checkbox.jsx";
 import { Button } from "@/components/ui/button.jsx";
 import { toast } from "sonner";
+
+/* Scoped CSS (spacing + tidy Show button + blue link) */
+const LOCAL_CSS = `
+.login-surface {
+  --bb-bg: #ffffff;
+  --bb-text: #111827;
+  --bb-line: #e5e7eb;
+  --bb-card: #ffffff;
+  --bb-primary: #93c5fd;
+}
+.login-page {
+  min-height: 100vh;
+  background: var(--bb-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 8vh 16px 16px;
+  gap: 12px;
+}
+.login-brand { display: flex; align-items: center; gap: 10px; }
+.login-card {
+  width: min(500px, 100%);
+  background: var(--bb-card);
+  border: 1px solid var(--bb-line);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 12px 32px rgba(0,0,0,.06);
+  padding: 24px;
+}
+/* White controls like the forum */
+.login .inp {
+  background: #fff !important;
+  color: #111827 !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 12px !important;
+  padding: 10px 14px !important;
+}
+/* field spacing */
+.login .field { display: grid; gap: 8px; }
+/* Password row (input + Show button) */
+.login .pwd-row { display: flex; gap: 8px; align-items: center; }
+.login .pwd-toggle {
+  background: #fff;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 0 14px;
+  height: 42px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.login .btn {
+  background: #fff;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.login .btn:disabled { opacity: .7; cursor: not-allowed; }
+.login .btn--primary {
+  background: var(--bb-primary);
+  border-color: var(--bb-primary);
+  color: #111827;
+}
+.login .btn-social {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+/* Muted text + blue link */
+.login .muted { color: #9ca3af; }
+.login .link { color: #2563eb; text-decoration: none; }
+.login .link:hover { text-decoration: underline; }
+/* Logo fallback */
+.bb-logo {
+  width: 42px; height: 42px;
+  display: grid; place-items: center;
+  border-radius: 10px;
+  background: #16a34a;
+  color: #f8fafc;
+  padding: 6px;
+}
+`;
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [show, setShow] = useState(false);
-  const [agree, setAgree] = useState(false);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const navigate = useNavigate();
 
-  const canSubmit = email.trim() && pw.length >= 6 && agree && !loading;
+  const canSubmit = email.trim() && pw.length >= 6 && !loading;
 
-  const friendlyError = (code, message) => {
+  const msg = (code, fallback) => {
     switch (code) {
-      case "auth/invalid-email":
-        return "Please enter a valid email address.";
-      case "auth/user-disabled":
-        return "This account has been disabled.";
-      case "auth/user-not-found":
+      case "auth/invalid-email": return "Please enter a valid email address.";
+      case "auth/invalid-credential":
       case "auth/wrong-password":
-        return "Incorrect email or password.";
-      case "auth/too-many-requests":
-        return "Too many attempts. Please try again later.";
-      default:
-        return message || "Failed to sign in.";
+      case "auth/user-not-found": return "Incorrect email or password.";
+      case "auth/user-disabled": return "This account has been disabled.";
+      case "auth/too-many-requests": return "Too many attempts. Try again later.";
+      case "auth/network-request-failed": return "Network error. Check your connection.";
+      default: return fallback || "Something went wrong. Try again.";
     }
   };
 
-  const onSubmit = async (e) => {
+  async function handleEmailLogin(e) {
     e.preventDefault();
-    if (!canSubmit) return;
     setErr("");
-    setLoading(true);
+    if (!canSubmit) return;
     try {
-      const cred = await signInWithEmailAndPassword(auth, email.trim(), pw);
-
-      const ref = doc(db, "users", cred.user.uid);
-      const snap = await getDoc(ref);
-      if (!snap.exists()) {
-        await setDoc(ref, {
-          uid: cred.user.uid,
-          name: cred.user.displayName || email.split("@")[0],
-          email: email.trim(),
-          city: null,
-          createdAt: serverTimestamp(),
-        });
-      }
-
+      setLoading(true);
+      await signIn(email.trim(), pw);   // centralized bootstrap + lastLoginAt
       navigate("/home");
     } catch (e) {
-      setErr(friendlyError(e?.code, e?.message));
-      toast.error("An error has occurred.", {
-        description: friendlyError(e?.code, e?.message),
-        style: {
-          backgroundColor: "#f87171",
-          color: "white",
-          border: "1px solid #dc2626",
-        },
-      });
+      const m = msg(e.code, e.message);
+      setErr(m);
+      toast.error(m);
     } finally {
       setLoading(false);
     }
-  };
+  }
+
+  async function handleGoogle() {
+    setErr("");
+    try {
+      setLoading(true);
+      await signInWithGoogle();
+      navigate("/home");
+    } catch (e) {
+      const m = msg(e.code, e.message);
+      setErr(m);
+      toast.error(m);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleFacebook() {
+    setErr("");
+    try {
+      setLoading(true);
+      await signInWithFacebook();
+      navigate("/home");
+    } catch (e) {
+      const m = msg(e.code, e.message);
+      setErr(m);
+      toast.error(m);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const sep = { border: 0, borderTop: "1px solid #e5e7eb", margin: "16px 0" };
+  const brandText = { fontWeight: 800, fontSize: 24, letterSpacing: "-.02em", color: "#111827" };
 
   return (
-    <div className="grid justify-items-center gap-8 px-4 py-10">
-      <div className="flex items-center gap-1">
-        <Logo></Logo>
-        <p className="text-3xl font-semibold">BorrowBuddy</p>
-      </div>
-      <div className="grid w-full gap-2">
-        <form
-          className="mx-auto grid w-full max-w-[500px] justify-items-center gap-4 rounded-md border-1 border-neutral-600 p-4 shadow-md md:gap-6"
-          onSubmit={onSubmit}
-        >
-          <p className="text-xl">Sign in</p>
-          <div className="flex w-full flex-col gap-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              autoComplete="username"
-              required
-            ></Input>
-          </div>
+    <div className="login login-surface">
+      <style>{LOCAL_CSS}</style>
 
-          <div className="flex w-full flex-col gap-2">
-            <Label htmlFor="password">Password</Label>
-            <div className="relative">
+      <div className="login-page">
+        <div className="login-brand">
+          <Logo className="bb-logo" />
+          <div style={brandText}>BorrowBuddy</div>
+        </div>
+
+        <div className="login-card">
+          <h2 style={{ margin: "4px 0 16px", textAlign: "center", fontSize: 20, color: "#111827" }}>
+            Sign in
+          </h2>
+
+          {err && <div style={{ color: "crimson", fontSize: 14, marginBottom: 8 }}>{err}</div>}
+
+          <form onSubmit={handleEmailLogin} style={{ display: "grid", gap: 12, width: "100%" }}>
+            <div className="field">
+              <Label htmlFor="email">Email</Label>
               <Input
-                id="password"
-                type={show ? "text" : "password"}
-                value={pw}
-                onChange={(e) => setPw(e.target.value)}
-                placeholder="••••••••"
-                autoComplete="current-password"
+                id="email"
+                className="inp"
+                placeholder="you@example.com"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
                 required
-                minLength={6}
-              ></Input>
-              <button
-                type="button"
-                onClick={() => setShow((s) => !s)}
-                aria-label={show ? "Hide password" : "Show password"}
-                className="absolute top-0 right-3 bottom-0 m-auto h-4 w-4"
-              >
-                {show ? (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="16"
-                    fill="currentColor"
-                    viewBox="0 0 16 16"
-                    className="cursor-pointer"
-                  >
-                    <path d="M13.359 11.238C15.06 9.72 16 8 16 8s-3-5.5-8-5.5a7 7 0 0 0-2.79.588l.77.771A6 6 0 0 1 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755q-.247.248-.517.486z" />
-                    <path d="M11.297 9.176a3.5 3.5 0 0 0-4.474-4.474l.823.823a2.5 2.5 0 0 1 2.829 2.829zm-2.943 1.299.822.822a3.5 3.5 0 0 1-4.474-4.474l.823.823a2.5 2.5 0 0 0 2.829 2.829" />
-                    <path d="M3.35 5.47q-.27.24-.518.487A13 13 0 0 0 1.172 8l.195.288c.335.48.83 1.12 1.465 1.755C4.121 11.332 5.881 12.5 8 12.5c.716 0 1.39-.133 2.02-.36l.77.772A7 7 0 0 1 8 13.5C3 13.5 0 8 0 8s.939-1.721 2.641-3.238l.708.709zm10.296 8.884-12-12 .708-.708 12 12z" />
-                  </svg>
-                ) : (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="16"
-                    fill="currentColor"
-                    viewBox="0 0 16 16"
-                    className="cursor-pointer"
-                  >
-                    <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8M1.173 8a13 13 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5s3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5s-3.879-1.168-5.168-2.457A13 13 0 0 1 1.172 8z" />
-                    <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0" />
-                  </svg>
-                )}
-              </button>
+              />
             </div>
-          </div>
 
-          <div className="flex items-center gap-3">
-            <Checkbox
-              id="terms"
-              checked={agree}
-              onCheckedChange={(e) => setAgree(!agree)}
-              className={"cursor-pointer"}
-            ></Checkbox>
-            <Label htmlFor="terms">
-              I agree to the terms of use and privacy policy.
-            </Label>
-          </div>
+            <div className="field">
+              <Label htmlFor="password">Password</Label>
+              <div className="pwd-row">
+                <Input
+                  id="password"
+                  className="inp"
+                  placeholder="••••••••"
+                  type={show ? "text" : "password"}
+                  value={pw}
+                  onChange={(e) => setPw(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                  style={{ flex: 1 }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShow((s) => !s)}
+                  className="pwd-toggle"
+                  aria-pressed={show}
+                >
+                  {show ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
 
-          <Button
-            type={"submit"}
-            variant={"outline"}
-            disabled={!agree}
-            className={`w-full bg-green-500 font-semibold text-neutral-50 ${agree ? "cursor-pointer hover:bg-green-600 hover:text-neutral-50 active:bg-green-700 active:text-neutral-50" : ""}`}
-          >
-            {loading ? "Logging in…" : "Login"}
-          </Button>
-          <div className="flex w-full justify-between">
-            <a className="text-sm underline" href="#">
-              Need help signing in?
-            </a>
-            <a
-              className="ml-auto text-sm underline"
-              href="#"
-              onClick={(e) => e.preventDefault()}
+            <Button
+              type="submit"
+              className="btn btn--primary"
+              disabled={!canSubmit}
+              title={!canSubmit ? "Enter email + 6+ char password" : "Sign in"}
             >
-              Forgot password
-            </a>
+              {loading ? "Signing in…" : "Sign in"}
+            </Button>
+
+            {/* left: signup  |  right: forgot password */}
+            <div style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              fontSize: 14
+            }}>
+              <div>
+                <span className="muted">New here?</span>{" "}
+                <Link to="/signup" className="link">Create an account</Link>
+              </div>
+              <Link
+                to="/reset-password"
+                className="btn"
+                style={{ padding: "6px 10px" }}
+              >
+                Forgot password?
+              </Link>
+            </div>
+          </form>
+
+          <hr style={sep} />
+
+          {/* Social providers */}
+          <div style={{ display: "grid", gap: 10, width: "100%" }}>
+            <button onClick={handleGoogle} className="btn btn-social" disabled={loading}>
+              {GoogleLogo ? <img src={GoogleLogo} alt="" width="18" height="18" /> : null}
+              Continue with Google
+            </button>
+            <button onClick={handleFacebook} className="btn btn-social" disabled={loading}>
+              {FacebookLogo ? <img src={FacebookLogo} alt="" width="18" height="18" /> : null}
+              Continue with Facebook
+            </button>
           </div>
-        </form>
-        <div className="mx-auto grid w-full max-w-[500px]">
-          <div className="my-4 flex items-center">
-            <div className="flex-1 border-t border-gray-300"></div>
-            <span className="px-4">New to BorrowBuddy?</span>
-            <div className="flex-1 border-t border-gray-300"></div>
-          </div>
-          <Button
-            type="button"
-            variant={"outline"}
-            className={"cursor-pointer"}
-          >
-            {" "}
-            <Link
-              to="/signup"
-              aria-label="Create an account"
-              className="w-full max-w-[400px] min-w-[200px]"
-            >
-              Create an account
-            </Link>
-          </Button>
         </div>
       </div>
     </div>

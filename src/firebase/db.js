@@ -1,3 +1,4 @@
+// src/firebase/db.js
 import { db, storage } from "./firebase";
 import {
   collection,
@@ -11,19 +12,20 @@ import {
   doc,
   setDoc,
   updateDoc,
+  Timestamp,
 } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage"; 
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
-// -----------------------------------------------------------------------------
-// USER LOCATION FUNCTIONS
-// -----------------------------------------------------------------------------
+/* -----------------------------------------------------------------------------
+   USER LOCATION FUNCTIONS
+----------------------------------------------------------------------------- */
 
-// Save user's city
+// Save user's city (manual entry)
 export async function updateUserCity(uid, city) {
   await setDoc(doc(db, "users", uid), { city }, { merge: true });
 }
 
-// Get user's city using Geolocation API
+// Internal: Geolocation promise wrapper
 function getCurrentPosition(options) {
   return new Promise((resolve, reject) => {
     if (!("geolocation" in navigator))
@@ -45,13 +47,9 @@ export async function updateUserGeo(uid, { lat, lng, radiusKm = 5 }) {
   );
 }
 
-// Clear device-location preference (keep city/manual flow)
+// Clear device-location preference
 export async function clearUserGeo(uid) {
-  await setDoc(
-    doc(db, "users", uid),
-    { useDeviceLocation: false },
-    { merge: true }
-  );
+  await setDoc(doc(db, "users", uid), { useDeviceLocation: false }, { merge: true });
 }
 
 // One-shot: capture from browser and save to profile
@@ -66,16 +64,16 @@ export async function captureAndSaveUserGeo(uid, radiusKm = 5) {
   return { lat, lng };
 }
 
-// -----------------------------------------------------------------------------
-// ITEM FUNCTIONS
-// -----------------------------------------------------------------------------
+/* -----------------------------------------------------------------------------
+   ITEM FUNCTIONS
+----------------------------------------------------------------------------- */
 
-// Create a new item (with image uploads)
+// Create a new item (multi-image upload to Storage; keeps a single `photoUrl` for compatibility)
 export async function createItem(ownerId, input) {
   const imageFiles = input.images || [];
   const photoUrls = [];
 
-  // Upload images to Firebase Storage
+  // Upload images (if any)
   for (const file of imageFiles) {
     const storageRef = ref(storage, `items/${ownerId}/${Date.now()}_${file.name}`);
     await uploadBytes(storageRef, file);
@@ -83,23 +81,24 @@ export async function createItem(ownerId, input) {
     photoUrls.push(url);
   }
 
-  // If no uploaded images, use placeholder
+  // Placeholder if none uploaded
   if (photoUrls.length === 0) {
-    photoUrls.push("https://via.placeholder.com/400x300?text=BorrowBuddy");
+    photoUrls.push(input.photoUrl || "https://via.placeholder.com/400x300?text=BorrowBuddy");
   }
 
   const payload = {
     ownerId,
-    ownerEmail: input.ownerEmail,
-    title: input.title.trim(),
-    shortDescription: input.shortDescription.trim(),
+    ownerEmail: input.ownerEmail || null,
+    title: (input.title || "").trim(),
+    shortDescription: (input.shortDescription || "").trim(),
     category: input.category || "General",
-    photoUrls, 
+    photoUrls,                            // new multi-image field
+    photoUrl: photoUrls[0],               // backward-compatible single image
     city: input.city || "",
     address: input.address || "",
     location: {
-      lat: input.lat || null,
-      lng: input.lng || null,
+      lat: input.lat ?? null,
+      lng: input.lng ?? null,
     },
     status: "Available",
     isFree: true,
@@ -109,50 +108,63 @@ export async function createItem(ownerId, input) {
   await addDoc(collection(db, "items"), payload);
 }
 
-// Fetch items by city (for browsing)
+// Fetch items by city (only "Available", newest first)
 export async function getItemsByCity(city) {
   const itemsRef = collection(db, "items");
   const q = city
     ? query(
-        itemsRef,
-        where("city", "==", city),
-        where("status", "==", "Available"),
-        orderBy("createdAt", "desc")
-      )
-    : query(
-        itemsRef,
-        where("status", "==", "Available"),
-        orderBy("createdAt", "desc")
-      );
+      itemsRef,
+      where("city", "==", city),
+      where("status", "==", "Available"),
+      orderBy("createdAt", "desc")
+    )
+    : query(itemsRef, where("status", "==", "Available"), orderBy("createdAt", "desc"));
 
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-// -----------------------------------------------------------------------------
-// BORROW REQUEST FUNCTIONS
-// -----------------------------------------------------------------------------
+/* -----------------------------------------------------------------------------
+   BORROW REQUEST FUNCTIONS
+   NOTE: Your Firestore Rules require startDate & endDate to be timestamps.
+----------------------------------------------------------------------------- */
 
-// Create a borrow request
+function toTimestamp(value) {
+  if (!value) return null;
+  if (value instanceof Timestamp) return value;
+  if (value instanceof Date) return Timestamp.fromDate(value);
+  // ISO string or millis
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? null : Timestamp.fromDate(d);
+}
+
+// Create a borrow request (must include startDate & endDate to satisfy rules)
 export async function createBorrowRequest(borrowerId, params) {
+  const startDate = toTimestamp(params.startDate);
+  const endDate = toTimestamp(params.endDate);
+
+  if (!startDate || !endDate) {
+    throw new Error("createBorrowRequest: startDate and endDate are required (Date, ISO string, or Firestore Timestamp).");
+  }
+
   const payload = {
     itemId: params.itemId,
     borrowerId,
-    borrowerEmail: params.borrowerEmail,
+    borrowerEmail: params.borrowerEmail || null,
     ownerId: params.ownerId,
     note: params.note || "",
+    startDate,
+    endDate,
     status: "Pending",
     createdAt: serverTimestamp(),
   };
+
   await addDoc(collection(db, "borrowRequests"), payload);
 }
 
-// Fetch all requests made by a borrower
+// Fetch all requests made by a borrower (enrich with item photo/address/location)
 export async function getBorrowRequestsByBorrower(borrowerId) {
-  const q = query(
-    collection(db, "borrowRequests"),
-    where("borrowerId", "==", borrowerId)
-  );
+  const q = query(collection(db, "borrowRequests"), where("borrowerId", "==", borrowerId));
   const snap = await getDocs(q);
 
   const requests = await Promise.all(
@@ -160,12 +172,9 @@ export async function getBorrowRequestsByBorrower(borrowerId) {
       const data = d.data();
       let itemData = {};
 
-      // Fetch linked item to get its extra info (photos + address + location)
       try {
         const itemDoc = await getDoc(doc(db, "items", data.itemId));
-        if (itemDoc.exists()) {
-          itemData = itemDoc.data();
-        }
+        if (itemDoc.exists()) itemData = itemDoc.data();
       } catch (err) {
         console.error("Error fetching item data:", err);
       }
@@ -177,7 +186,6 @@ export async function getBorrowRequestsByBorrower(borrowerId) {
         address: itemData.address || "",
         location: itemData.location || null,
       };
-
     })
   );
 
@@ -195,12 +203,12 @@ export async function getBorrowRequestsByOwner(ownerId) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-// Update request status (Accept / Deny)
+// Owner updates status (Accept / Deny). Extra fields (e.g., message) are allowed; Rules keep core fields unchanged.
 export async function updateBorrowRequestStatus(requestId, status, extraData = {}) {
   const ref = doc(db, "borrowRequests", requestId);
   await updateDoc(ref, {
     status,
-    ...extraData,
+    ...extraData,               // e.g., { ownerNote: "Pick up Saturday" }
     updatedAt: serverTimestamp(),
   });
 }
