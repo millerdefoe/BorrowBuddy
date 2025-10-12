@@ -6,13 +6,15 @@ import { auth } from "../firebase/firebase";
 export default function ListItem() {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
-  const addressInputRef = useRef(null); 
+  const addressInputRef = useRef(null);
 
   const [form, setForm] = useState({
     title: "",
     shortDescription: "",
     category: "",
     address: "",
+    city: "",
+    price: "",
   });
 
   const [images, setImages] = useState([]);
@@ -37,7 +39,7 @@ export default function ListItem() {
 
     const autocomplete = new window.google.maps.places.Autocomplete(
       addressInputRef.current,
-      { types: ["geocode"] }
+      { types: ["geocode"] },
     );
 
     autocomplete.addListener("place_changed", () => {
@@ -88,7 +90,7 @@ export default function ListItem() {
   async function geocodeAddress(address) {
     const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
     const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
-      address
+      address,
     )}&key=${apiKey}`;
 
     try {
@@ -229,9 +231,28 @@ export default function ListItem() {
             />
           </div>
 
+          {/* Price */}
+          <div className="flex w-full flex-col gap-2">
+            <label htmlFor="price" className="text-sm font-medium">
+              Price
+            </label>
+            <input
+              id="price"
+              required
+              type="number"
+              name="price"
+              value={form.price || ""}
+              onChange={handleChange}
+              min="0"
+              step="0.01"
+              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:ring-1 focus:ring-neutral-500"
+              placeholder="Enter price (e.g. 25.00)"
+            />
+          </div>
+
           {/* Drag & Drop / File Upload */}
           <div
-            className={`w-full border-2 border-dashed rounded-md p-6 text-center transition-colors ${
+            className={`w-full rounded-md border-2 border-dashed p-6 text-center transition-colors ${
               isDragging
                 ? "border-green-500 bg-green-50"
                 : "border-neutral-300 bg-neutral-50"
@@ -240,7 +261,7 @@ export default function ListItem() {
           >
             <p className="text-sm text-neutral-600">
               Drag and drop images here, or{" "}
-              <span className="text-green-600 font-semibold cursor-pointer">
+              <span className="cursor-pointer font-semibold text-green-600">
                 browse
               </span>
             </p>
@@ -256,18 +277,18 @@ export default function ListItem() {
 
           {/* Preview Thumbnails */}
           {previews.length > 0 && (
-            <div className="grid grid-cols-3 gap-2 w-full mt-2">
+            <div className="mt-2 grid w-full grid-cols-3 gap-2">
               {previews.map((src, index) => (
-                <div key={index} className="relative group">
+                <div key={index} className="group relative">
                   <img
                     src={src}
                     alt={`Preview ${index + 1}`}
-                    className="h-28 w-full object-cover rounded-md"
+                    className="h-28 w-full rounded-md object-cover"
                   />
                   <button
                     type="button"
                     onClick={() => removeImage(index)}
-                    className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1 text-xs opacity-0 group-hover:opacity-100"
+                    className="absolute top-1 right-1 rounded-full bg-black/60 p-1 text-xs text-white opacity-0 group-hover:opacity-100"
                   >
                     ✕
                   </button>
@@ -282,7 +303,7 @@ export default function ListItem() {
             disabled={isSubmitting}
             className={`w-full rounded-md bg-green-500 px-4 py-2 font-semibold text-white transition-colors ${
               isSubmitting
-                ? "opacity-50 cursor-not-allowed"
+                ? "cursor-not-allowed opacity-50"
                 : "hover:bg-green-600 active:bg-green-700"
             }`}
           >

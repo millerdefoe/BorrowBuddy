@@ -1,7 +1,11 @@
 import { useState, useEffect } from "react";
 import { getAuth } from "firebase/auth";
-import { getBorrowRequestsByBorrower } from "@/src/firebase/db";
+import {
+  getBorrowRequestsByBorrower,
+  updateBorrowRequestStatus,
+} from "@/src/firebase/db";
 import Navbar from "../components/Navbar";
+import { Button } from "@/components/ui/button";
 
 export default function Requests() {
   const [requests, setRequests] = useState([]);
@@ -35,19 +39,19 @@ export default function Requests() {
     <div className="min-h-screen bg-gray-50">
       <Navbar />
 
-      <div className="max-w-5xl mx-auto p-6">
-        <h2 className="text-2xl font-semibold mb-6">My Borrow Requests</h2>
+      <div className="mx-auto max-w-5xl p-6">
+        <h2 className="mb-6 text-2xl font-semibold">My Borrow Requests</h2>
 
         {loading ? (
-          <p className="text-gray-500 text-sm">Loading requests...</p>
+          <p className="text-sm text-gray-500">Loading requests...</p>
         ) : requests.length === 0 ? (
-          <p className="text-gray-500 text-sm">You have no active requests.</p>
+          <p className="text-sm text-gray-500">You have no active requests.</p>
         ) : (
           <div className="grid grid-cols-[repeat(auto-fit,_minmax(250px,_1fr))] gap-6">
             {requests.map((req) => (
               <div
                 key={req.id}
-                className="bg-white rounded-md shadow-sm border border-gray-200 p-4 flex flex-col"
+                className="flex flex-col rounded-md border border-gray-200 bg-white p-4 shadow-sm"
               >
                 {/*  Match Home.jsx image display logic */}
                 <img
@@ -58,22 +62,24 @@ export default function Requests() {
                         "https://via.placeholder.com/400x300?text=BorrowBuddy"
                   }
                   alt={req.itemTitle}
-                  className="h-40 w-full object-cover rounded-md mb-3"
+                  className="mb-3 h-40 w-full rounded-md object-cover"
                 />
 
-                <h3 className="text-lg font-semibold mb-1">{req.itemTitle}</h3>
-                <p className="text-sm text-gray-600 mb-2">
+                <h3 className="mb-1 text-lg font-semibold">{req.itemTitle}</h3>
+                <p className="mb-2 text-sm text-gray-600">
                   Lender: {req.lenderName || "Unknown"}
                 </p>
-                <p className="text-xs text-gray-400 mb-3">
+                <p className="mb-3 text-xs text-gray-400">
                   Requested on{" "}
                   {req.createdAt
-                    ? new Date(req.createdAt.seconds * 1000).toLocaleDateString()
+                    ? new Date(
+                        req.createdAt.seconds * 1000,
+                      ).toLocaleDateString()
                     : "N/A"}
                 </p>
 
                 <span
-                  className={`inline-block w-fit px-2 py-1 text-xs font-medium rounded-full ${
+                  className={`inline-block w-fit rounded-full px-2 py-1 text-xs font-medium ${
                     statusColors[req.status] || "bg-gray-100 text-gray-700"
                   }`}
                 >
@@ -81,13 +87,13 @@ export default function Requests() {
                 </span>
 
                 {req.status === "Accepted" && req.contactInfo && (
-                  <p className="text-sm mt-2 text-green-700">
+                  <p className="mt-2 text-sm text-green-700">
                     Contact Info: {req.contactInfo}
                   </p>
                 )}
 
                 {req.note && (
-                  <p className="text-sm mt-2 italic text-gray-500">
+                  <p className="mt-2 text-sm text-gray-500 italic">
                     “{req.note}”
                   </p>
                 )}

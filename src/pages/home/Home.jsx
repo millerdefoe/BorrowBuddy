@@ -21,6 +21,9 @@ export default function Home() {
   const [items, setItems] = useState([]);
   const [isLoadingItems, setIsLoadingItems] = useState(true);
 
+  // NEW: sort state
+  const [sortOption, setSortOption] = useState(null);
+
   // -------------------------------
   // Fetch items from Firestore
   // -------------------------------
@@ -33,7 +36,6 @@ export default function Home() {
           console.warn("No user logged in; fetching all available items.");
         }
 
-        // For now, fetch all available items (or filter by city if needed)
         const results = await getItemsByCity();
         setItems(results);
       } catch (e) {
@@ -64,14 +66,11 @@ export default function Home() {
     try {
       setLoading(true);
       if (checked) {
-        console.log("Capturing geolocation…");
         const { lat, lng } = await captureAndSaveUserGeo(uid, radiusKm);
         setUserLoc({ lat, lng });
-        console.log("Saved location to Firestore");
       } else {
         await clearUserGeo(uid);
         setUserLoc(null);
-        console.log("Cleared location preference");
       }
     } catch (e) {
       setLocChecked(false);
@@ -87,10 +86,14 @@ export default function Home() {
   const visible = useMemo(() => {
     return items
       .map((it) => {
-        // Only compute distance if item has geo info (optional future feature)
         const d =
           locChecked && userLoc && it.location
-            ? haversine(userLoc.lat, userLoc.lng, it.location.lat, it.location.lng)
+            ? haversine(
+                userLoc.lat,
+                userLoc.lng,
+                it.location.lat,
+                it.location.lng,
+              )
             : null;
         return { ...it, distanceKm: d };
       })
@@ -101,8 +104,30 @@ export default function Home() {
   }, [items, locChecked, userLoc, radiusKm]);
 
   // -------------------------------
-  // UI
+  // Apply sorting
   // -------------------------------
+  const sortedItems = useMemo(() => {
+    if (!sortOption) return visible;
+
+    const itemsCopy = [...visible];
+    switch (sortOption) {
+      case "New":
+        return itemsCopy.sort(
+          (a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0),
+        );
+      case "Price ascending":
+        return itemsCopy.sort((a, b) => (a.price || 0) - (b.price || 0));
+      case "Price descending":
+        return itemsCopy.sort((a, b) => (b.price || 0) - (a.price || 0));
+      case "Rating":
+        return itemsCopy.sort(
+          (a, b) => (b.favouritesCount || 0) - (a.favouritesCount || 0),
+        );
+      default:
+        return itemsCopy;
+    }
+  }, [visible, sortOption]);
+
   return (
     <div className="grid gap-6 p-4">
       <Navbar />
@@ -119,30 +144,31 @@ export default function Home() {
         <div className="mt-6 flex w-full flex-col gap-6 lg:mt-0 lg:ml-12">
           <div className="flex flex-col gap-4">
             <Searchbar />
-            <Sort />
+            <Sort selected={sortOption} onSelect={setSortOption} />{" "}
+            {/* pass state */}
             <Link
               to="/listings"
-              className="rounded-md bg-blue-500 px-4 py-2 text-white hover:bg-blue-600 w-fit"
+              className="w-fit rounded-md bg-blue-500 px-4 py-2 text-white hover:bg-blue-600"
             >
               Go to My Listings
             </Link>
-             <Link
+            <Link
               to="/requests"
-              className="rounded-md bg-green-500 px-4 py-2 text-white hover:bg-green-600 w-fit"
+              className="w-fit rounded-md bg-green-500 px-4 py-2 text-white hover:bg-green-600"
             >
               View My Requests
             </Link>
           </div>
 
           {isLoadingItems ? (
-            <p className="text-gray-600 text-sm mt-6">Loading items...</p>
-          ) : visible.length === 0 ? (
-            <p className="text-gray-500 text-sm mt-6">
+            <p className="mt-6 text-sm text-gray-600">Loading items...</p>
+          ) : sortedItems.length === 0 ? (
+            <p className="mt-6 text-sm text-gray-500">
               No items available at the moment.
             </p>
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fit,_minmax(250px,_1fr))] gap-4 items-start">
-              {visible.map((it) => (
+            <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(250px,275px))] justify-start gap-6">
+              {sortedItems.map((it) => (
                 <DisplayCard
                   key={it.id}
                   itemId={it.id}
@@ -150,11 +176,14 @@ export default function Home() {
                   ownerName={it.ownerName || "Lender"}
                   ownerEmail={it.ownerEmail}
                   address={it.address}
-                  image={Array.isArray(it.photoUrls) ? it.photoUrls[0] : it.photoUrl}
+                  image={
+                    Array.isArray(it.photoUrls) ? it.photoUrls[0] : it.photoUrl
+                  }
                   title={it.title}
                   desc={it.shortDescription}
                   lat={it.location?.lat}
                   lng={it.location?.lng}
+                  price={it.price}
                 />
               ))}
             </div>
