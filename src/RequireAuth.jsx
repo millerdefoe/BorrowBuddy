@@ -3,6 +3,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "./firebase/firebase";
 import { Navigate } from "react-router-dom";
 
+
 export default function RequireAuth({ children }) {
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);

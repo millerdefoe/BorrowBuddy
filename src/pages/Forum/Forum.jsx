@@ -8,7 +8,6 @@ import {
   updateDoc, increment
 } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import Logo from "../../components/Logo.jsx"; // ✅ logo import
 import Navbar from "@/src/components/Navbar";
 /* -------------------------- helpers & base styles -------------------------- */
 function fmtTime(ts) {
@@ -228,16 +227,15 @@ export default function Forum() {
     <div style={page}>
       <Navbar />
       <div style={shell} className="forum">
-        {/* inject fallback CSS for logo */}
+
         <style>{LOGO_CSS}</style>
 
         {/* HERO */}
         <div style={{ ...card, overflow: "hidden", marginBottom: 16 }}>
           <div style={brandBar}>
             <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 12 }}>
-              {/* ✅ logo before title; uses .bb-logo (works even without Tailwind) */}
-              <Logo className="bb-logo" />
-              <h1 style={h1Black}>BorrowBuddy Community Forum</h1>
+
+              <h1 style={h1Black}>Community Forum</h1>
             </div>
           </div>
           <div style={{ ...pad, textAlign: "center" }}>
