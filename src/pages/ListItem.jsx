@@ -15,6 +15,7 @@ export default function ListItem() {
     address: "",
     city: "",
     price: "",
+    condition: "",
   });
 
   const [images, setImages] = useState([]);
@@ -52,8 +53,15 @@ export default function ListItem() {
 
   // Handle input field changes
   const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
+    const { name, value, multiple, options } = e.target;
+    if (multiple) {
+      const selected = Array.from(options)
+        .filter((o) => o.selected)
+        .map((o) => o.value);
+      setForm((prev) => ({ ...prev, [name]: selected }));
+    } else {
+      setForm((prev) => ({ ...prev, [name]: value }));
+    }
   };
 
   // Handle dropped files
@@ -202,17 +210,44 @@ export default function ListItem() {
             <label htmlFor="category" className="text-sm font-medium">
               Category
             </label>
-            <input
+            <select
               id="category"
-              type="text"
               name="category"
+              required
               value={form.category}
               onChange={handleChange}
               className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:ring-1 focus:ring-neutral-500"
-              placeholder="e.g. Electronics, Books, Tools..."
-            />
+            >
+              <option value="">Select category</option>
+              <option value="Electronics">Electronics</option>
+              <option value="Books">Books</option>
+              <option value="Tools">Tools</option>
+              <option value="Home">Home</option>
+              <option value="Toys">Toys</option>
+              <option value="Sports">Sports</option>
+              <option value="Clothing">Clothing</option>
+            </select>
           </div>
 
+          {/* Condition */}
+          <div className="flex w-full flex-col gap-2">
+            <label htmlFor="condition" className="text-sm font-medium">
+              Item Condition
+            </label>
+            <select
+              id="condition"
+              name="condition"
+              required
+              value={form.condition}
+              onChange={handleChange}
+              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-500 focus:ring-1 focus:ring-neutral-500"
+            >
+              <option value="">Select condition</option>
+              <option value="New">New</option>
+              <option value="Good">Good</option>
+              <option value="Used">Used</option>
+            </select>
+          </div>
           {/* Address (Autocomplete) */}
           <div className="flex w-full flex-col gap-2">
             <label htmlFor="address" className="text-sm font-medium">

@@ -23,6 +23,9 @@ export default function DisplayCard({
   userLoc = null,
   lat,
   lng,
+  category,
+  condition,
+  favouritesCount,
 }) {
   const [showRequestModal, setShowRequestModal] = useState(false);
   const [note, setNote] = useState("");
@@ -101,7 +104,7 @@ export default function DisplayCard({
       {/* Item details */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center">
-          <p className="font-medium">{title}</p>
+          <p className="font-medium text-gray-900">{title}</p>
           <button
             aria-label={
               optimistic ? "Remove from favourites" : "Save to favourites"
@@ -114,16 +117,57 @@ export default function DisplayCard({
             <HeartIcon active={optimistic} />
           </button>
         </div>
-        <p className="text-sm text-neutral-500">{desc}</p>
-        {(lat && lng) && (
+
+        <p className="line-clamp-2 text-sm text-neutral-500">{desc}</p>
+
+        {/* Category + Condition Row */}
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-600">
+          {category && (
+            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700">
+              {category === "Electronics"
+                ? "💻 Electronics"
+                : category === "Books"
+                  ? "📚 Books"
+                  : category === "Tools"
+                    ? "🛠️ Tools"
+                    : category === "Home"
+                      ? "🏠 Home"
+                      : category === "Toys"
+                        ? "🧸 Toys"
+                        : category === "Sports"
+                          ? "🏅 Sports"
+                          : category === "Clothing"
+                            ? "👕 Clothing"
+                            : category}
+            </span>
+          )}
+          {condition && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                condition === "New"
+                  ? "bg-green-100 text-green-700"
+                  : condition === "Good"
+                    ? "bg-blue-100 text-blue-700"
+                    : "bg-gray-200 text-gray-700"
+              }`}
+            >
+              {condition === "New"
+                ? "✨ New"
+                : condition === "Good"
+                  ? "👍 Good"
+                  : "🛠 Used"}
+            </span>
+          )}
+        </div>
+
+        {lat && lng && (
           <button
             onClick={() => openInGoogleMaps(lat, lng, address)}
-            className="text-xs text-blue-600 hover:underline mt-1 self-start"
+            className="mt-1 self-start text-xs text-blue-600 hover:underline"
           >
             View on Google Maps
           </button>
         )}
-
       </div>
 
       <p className="self-end text-sm font-semibold">${price}</p>
@@ -208,7 +252,6 @@ function openInGoogleMaps(lat, lng, address = "") {
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${destination}`;
   window.open(mapsUrl, "_blank"); // opens in new tab
 }
-
 
 // Distance utility
 function haversine(lat1, lon1, lat2, lon2) {

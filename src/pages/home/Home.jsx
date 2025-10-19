@@ -24,6 +24,23 @@ export default function Home() {
   // NEW: sort state
   const [sortOption, setSortOption] = useState(null);
 
+  const [selectedCategories, setSelectedCategories] = useState([
+    "Electronics",
+    "Books",
+    "Tools",
+    "Home",
+    "Toys",
+    "Sports",
+    "Clothing",
+  ]);
+
+  const [selectedConditions, setSelectedConditions] = useState([
+    "New",
+    "Good",
+    "Used",
+  ]);
+
+  const [priceRange, setPriceRange] = useState([0, 500]);
   // -------------------------------
   // Fetch items from Firestore
   // -------------------------------
@@ -98,10 +115,39 @@ export default function Home() {
         return { ...it, distanceKm: d };
       })
       .filter((it) => {
-        if (!locChecked || !userLoc) return true;
-        return it.distanceKm <= radiusKm;
+        // location filter
+        if (locChecked && userLoc && it.distanceKm > radiusKm) return false;
+
+        // category filter
+        if (
+          selectedCategories.length > 0 &&
+          !selectedCategories.includes(it.category)
+        ) {
+          return false;
+        }
+
+        // condition filter
+        if (
+          selectedConditions.length > 0 &&
+          !selectedConditions.includes(it.condition)
+        ) {
+          return false;
+        }
+
+        if (it.price < priceRange[0] || it.price > priceRange[1]) {
+          return false;
+        }
+        return true;
       });
-  }, [items, locChecked, userLoc, radiusKm]);
+  }, [
+    items,
+    locChecked,
+    userLoc,
+    radiusKm,
+    selectedCategories,
+    selectedConditions,
+    priceRange,
+  ]);
 
   // -------------------------------
   // Apply sorting
@@ -139,6 +185,12 @@ export default function Home() {
           onLocationToggle={onToggleLocation}
           loading={loading}
           err={err}
+          selectedCategories={selectedCategories}
+          setSelectedCategories={setSelectedCategories}
+          selectedConditions={selectedConditions}
+          setSelectedConditions={setSelectedConditions}
+          priceRange={priceRange}
+          setPriceRange={setPriceRange}
         />
 
         <div className="mt-6 flex w-full flex-col gap-6 lg:mt-0 lg:ml-12">
@@ -184,6 +236,9 @@ export default function Home() {
                   lat={it.location?.lat}
                   lng={it.location?.lng}
                   price={it.price}
+                  category={it.category}
+                  condition={it.condition}
+                  favouritesCount={it.favouritesCount || 0}
                 />
               ))}
             </div>

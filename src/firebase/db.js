@@ -43,13 +43,17 @@ export async function updateUserGeo(uid, { lat, lng, radiusKm = 5 }) {
       useDeviceLocation: true,
       geoUpdatedAt: serverTimestamp(),
     },
-    { merge: true }
+    { merge: true },
   );
 }
 
 // Clear device-location preference
 export async function clearUserGeo(uid) {
-  await setDoc(doc(db, "users", uid), { useDeviceLocation: false }, { merge: true });
+  await setDoc(
+    doc(db, "users", uid),
+    { useDeviceLocation: false },
+    { merge: true },
+  );
 }
 
 // One-shot: capture from browser and save to profile
@@ -75,7 +79,10 @@ export async function createItem(ownerId, input) {
 
   // Upload images (if any)
   for (const file of imageFiles) {
-    const storageRef = ref(storage, `items/${ownerId}/${Date.now()}_${file.name}`);
+    const storageRef = ref(
+      storage,
+      `items/${ownerId}/${Date.now()}_${file.name}`,
+    );
     await uploadBytes(storageRef, file);
     const url = await getDownloadURL(storageRef);
     photoUrls.push(url);
@@ -83,7 +90,9 @@ export async function createItem(ownerId, input) {
 
   // Placeholder if none uploaded
   if (photoUrls.length === 0) {
-    photoUrls.push(input.photoUrl || "https://via.placeholder.com/400x300?text=BorrowBuddy");
+    photoUrls.push(
+      input.photoUrl || "https://via.placeholder.com/400x300?text=BorrowBuddy",
+    );
   }
 
   const payload = {
@@ -91,9 +100,10 @@ export async function createItem(ownerId, input) {
     ownerEmail: input.ownerEmail || null,
     title: (input.title || "").trim(),
     shortDescription: (input.shortDescription || "").trim(),
-    category: input.category || "General",
-    photoUrls,                            // new multi-image field
-    photoUrl: photoUrls[0],               // backward-compatible single image
+    category: input.category || "",
+    condition: input.condition || "",
+    photoUrls, // new multi-image field
+    photoUrl: photoUrls[0], // backward-compatible single image
     city: input.city || "",
     address: input.address || "",
     location: {
@@ -103,6 +113,8 @@ export async function createItem(ownerId, input) {
     status: "Available",
     isFree: true,
     createdAt: serverTimestamp(),
+    price: input.price ? parseFloat(input.price) : 0,
+    favouritesCount: 0,
   };
 
   await addDoc(collection(db, "items"), payload);
@@ -113,12 +125,16 @@ export async function getItemsByCity(city) {
   const itemsRef = collection(db, "items");
   const q = city
     ? query(
-      itemsRef,
-      where("city", "==", city),
-      where("status", "==", "Available"),
-      orderBy("createdAt", "desc")
-    )
-    : query(itemsRef, where("status", "==", "Available"), orderBy("createdAt", "desc"));
+        itemsRef,
+        where("city", "==", city),
+        where("status", "==", "Available"),
+        orderBy("createdAt", "desc"),
+      )
+    : query(
+        itemsRef,
+        where("status", "==", "Available"),
+        orderBy("createdAt", "desc"),
+      );
 
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -144,7 +160,9 @@ export async function createBorrowRequest(borrowerId, params) {
   const endDate = toTimestamp(params.endDate);
 
   if (!startDate || !endDate) {
-    throw new Error("createBorrowRequest: startDate and endDate are required (Date, ISO string, or Firestore Timestamp).");
+    throw new Error(
+      "createBorrowRequest: startDate and endDate are required (Date, ISO string, or Firestore Timestamp).",
+    );
   }
 
   const payload = {
@@ -157,6 +175,10 @@ export async function createBorrowRequest(borrowerId, params) {
     endDate,
     status: "Pending",
     createdAt: serverTimestamp(),
+    price: input.price ? parseFloat(input.price) : 0,
+    favouritesCount: 0,
+    category: input.category || "",
+    condition: input.condition || "",
   };
 
   await addDoc(collection(db, "borrowRequests"), payload);
@@ -164,7 +186,10 @@ export async function createBorrowRequest(borrowerId, params) {
 
 // Fetch all requests made by a borrower (enrich with item photo/address/location)
 export async function getBorrowRequestsByBorrower(borrowerId) {
-  const q = query(collection(db, "borrowRequests"), where("borrowerId", "==", borrowerId));
+  const q = query(
+    collection(db, "borrowRequests"),
+    where("borrowerId", "==", borrowerId),
+  );
   const snap = await getDocs(q);
 
   const requests = await Promise.all(
@@ -186,7 +211,7 @@ export async function getBorrowRequestsByBorrower(borrowerId) {
         address: itemData.address || "",
         location: itemData.location || null,
       };
-    })
+    }),
   );
 
   return requests;
@@ -197,18 +222,22 @@ export async function getBorrowRequestsByOwner(ownerId) {
   const q = query(
     collection(db, "borrowRequests"),
     where("ownerId", "==", ownerId),
-    orderBy("createdAt", "desc")
+    orderBy("createdAt", "desc"),
   );
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
 // Owner updates status (Accept / Deny). Extra fields (e.g., message) are allowed; Rules keep core fields unchanged.
-export async function updateBorrowRequestStatus(requestId, status, extraData = {}) {
+export async function updateBorrowRequestStatus(
+  requestId,
+  status,
+  extraData = {},
+) {
   const ref = doc(db, "borrowRequests", requestId);
   await updateDoc(ref, {
     status,
-    ...extraData,               // e.g., { ownerNote: "Pick up Saturday" }
+    ...extraData, // e.g., { ownerNote: "Pick up Saturday" }
     updatedAt: serverTimestamp(),
   });
 }
