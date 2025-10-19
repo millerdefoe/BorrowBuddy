@@ -25,6 +25,7 @@ export default function App() {
         <Link to="/listings">Listings</Link>
         <Link to="/requests">Requests</Link>
         <Link to="/contact">Contact</Link>
+        <Link to="/about">About Us</Link>
         //<Link to="/forum">Forum</Link>
 
         {/* Show Profile + bell only when logged in */}

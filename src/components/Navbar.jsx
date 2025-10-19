@@ -6,7 +6,7 @@ import { auth } from "../firebase/firebase";
 import { logout } from "../firebase/auth";
 import Logo from "./Logo";
 import NotificationBell from "./NotificationBell";
-import IdleLogout from "./IdleLogout"; // ⬅️ mount timer here (Option B)
+import IdleLogout from "./IdleLogout"; 
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -81,6 +81,10 @@ export default function Navbar() {
         <Link className={navLinkClass} to="/contact" onClick={() => setIsOpen(false)}>
           Contact
         </Link>
+        <Link className={navLinkClass} to="/about" onClick={() => setIsOpen(false)}>
+          About Us
+        </Link>
+
 
         <div className="flex items-center justify-center gap-2 px-2">
           {user ? (

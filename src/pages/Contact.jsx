@@ -53,7 +53,7 @@ export default function Contact() {
       <div className="max-w-lg mx-auto">
         <p className="text-center text-sm text-gray-600 mb-6">
           We value your feedback! Please fill out the form below or reach out to us directly at{" "}
-          <a href="mailto:dummyemail@example.com" className="text-blue-600">dummyemail@example.com</a>.
+          <a href="mailto:dummyemail@example.com" className="text-blue-600">borrowbuddy.app@gmail.com</a>.
         </p>
 
         {/* Feedback Form */}

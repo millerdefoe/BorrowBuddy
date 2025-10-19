@@ -62,7 +62,7 @@ const USE_EMULATORS = FLAG === "1" || (DEV && FLAG !== "0");
 if (USE_EMULATORS) {
   try { connectAuthEmulator(auth, "http://127.0.0.1:9099"); } catch {}
   try { connectFirestoreEmulator(db, "127.0.0.1", 8080); } catch {}
-  try { connectStorageEmulator(storage, "127.0.0.1", 9199); } catch {}
+  // try { connectStorageEmulator(storage, "127.0.0.1", 9199); } catch {}
 }
 
 /* --------------------------------------------------------------------------

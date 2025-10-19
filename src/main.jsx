@@ -17,6 +17,7 @@ import Favourites from "./pages/Favourites.jsx";
 import Listings from "./pages/Listings.jsx";
 import Requests from "./pages/Requests.jsx";
 import Contact from "./pages/Contact.jsx";
+import AboutUs from "./pages/AboutUs";
 
 
 import ResetPassword from "./pages/ResetPassword.jsx";
@@ -39,6 +40,8 @@ const router = createBrowserRouter([
   { path: "/listings", element: <Listings /> },
   { path: "/requests", element: <Requests /> },
   { path: "/contact", element: <Contact /> },
+  { path: "/about", element: <AboutUs /> },
+
 
   // New: reset password route (used by Login link)
   { path: "/reset-password", element: <ResetPassword /> },
