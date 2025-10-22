@@ -82,7 +82,7 @@ export default function Navbar() {
           Contact
         </Link>
         <Link className={navLinkClass} to="/about" onClick={() => setIsOpen(false)}>
-          About Us
+          About
         </Link>
 
 
@@ -100,7 +100,7 @@ export default function Navbar() {
                 className={`${navLinkClass} bg-transparent appearance-none`}
                 title="Sign out"
               >
-                Sign out
+                LogOut
               </button>
 
               {/* For quick testing you can pass 10*1000; change to 20*60*1000 for 20m. */}

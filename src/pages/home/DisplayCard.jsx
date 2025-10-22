@@ -1,4 +1,3 @@
-// components/DisplayCard.jsx
 import { useState } from "react";
 import { useFavourites } from "@/src/firebase/favourites";
 import { getAuth } from "firebase/auth";
@@ -8,16 +7,15 @@ import { doc, updateDoc, increment } from "firebase/firestore";
 import { db } from "./../../firebase/firebase";
 
 export default function DisplayCard({
-  itemId, // Firestore document ID
+  itemId,
   image,
   alt,
   title,
   desc,
   price = 0,
   hearted = false,
-  ownerId, // needed for notifications
-  ownerEmail, // lender email
-  // Optional distance props
+  ownerId,
+  ownerEmail,
   address,
   showDistance = false,
   userLoc = null,
@@ -30,15 +28,14 @@ export default function DisplayCard({
   const [showRequestModal, setShowRequestModal] = useState(false);
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
-  // Favourites hook
   const { optimistic, saving, onHeartClick } = useFavourites(itemId);
 
   const handleHeartClick = async (e) => {
     if (onHeartClick) {
-      console.log("Heart clicked!");
       onHeartClick(itemId);
-
       const itemRef = doc(db, "items", itemId);
       try {
         await updateDoc(itemRef, {
@@ -47,34 +44,32 @@ export default function DisplayCard({
       } catch (err) {
         console.error("Failed to update favourites count:", err);
       }
-      // -------------------------------
-    } else {
-      console.error("onHeartClick is not defined!");
     }
   };
-  // Distance calculation
+
   let distance = null;
   if (showDistance && userLoc && lat && lng) {
     distance = haversine(userLoc.lat, userLoc.lng, lat, lng).toFixed(1);
   }
 
-  // Borrow request handler
   const handleRequest = async () => {
     const user = getAuth().currentUser;
     if (!user) return alert("Please sign in to request an item.");
+    if (!startDate || !endDate)
+      return alert("Please select both start and end dates.");
 
     try {
       setLoading(true);
 
-      // Save request to Firestore (include borrowerEmail)
       await createBorrowRequest(user.uid, {
         borrowerEmail: user.email,
         itemId,
         ownerId,
         note,
+        startDate: new Date(startDate),
+        endDate: new Date(endDate),
       });
 
-      // Send email to lender
       await sendEmail(import.meta.env.VITE_EMAILJS_TEMPLATE_REQUEST, {
         to_email: ownerEmail,
         item_title: title,
@@ -84,6 +79,8 @@ export default function DisplayCard({
       alert(`Request sent for "${title}".`);
       setShowRequestModal(false);
       setNote("");
+      setStartDate("");
+      setEndDate("");
     } catch (err) {
       console.error("Error sending request:", err);
       alert("Failed to send request. Please try again.");
@@ -94,21 +91,17 @@ export default function DisplayCard({
 
   return (
     <div className="flex w-full max-w-[300px] flex-col gap-4 rounded-md border border-neutral-200 bg-white p-4 shadow-sm">
-      {/* Item image */}
       <img
         src={image || "https://via.placeholder.com/200"}
         alt={alt || title}
         className="max-h-[150px] max-w-[200px] self-center rounded-md object-cover"
       />
 
-      {/* Item details */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center">
           <p className="font-medium text-gray-900">{title}</p>
           <button
-            aria-label={
-              optimistic ? "Remove from favourites" : "Save to favourites"
-            }
+            aria-label={optimistic ? "Remove from favourites" : "Save to favourites"}
             aria-pressed={optimistic}
             disabled={saving}
             className="ml-auto transition"
@@ -120,25 +113,10 @@ export default function DisplayCard({
 
         <p className="line-clamp-2 text-sm text-neutral-500">{desc}</p>
 
-        {/* Category + Condition Row */}
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-600">
           {category && (
             <span className="rounded-full bg-gray-100 px-2 py-0.5 text-gray-700">
-              {category === "Electronics"
-                ? "💻 Electronics"
-                : category === "Books"
-                  ? "📚 Books"
-                  : category === "Tools"
-                    ? "🛠️ Tools"
-                    : category === "Home"
-                      ? "🏠 Home"
-                      : category === "Toys"
-                        ? "🧸 Toys"
-                        : category === "Sports"
-                          ? "🏅 Sports"
-                          : category === "Clothing"
-                            ? "👕 Clothing"
-                            : category}
+              {category}
             </span>
           )}
           {condition && (
@@ -147,15 +125,11 @@ export default function DisplayCard({
                 condition === "New"
                   ? "bg-green-100 text-green-700"
                   : condition === "Good"
-                    ? "bg-blue-100 text-blue-700"
-                    : "bg-gray-200 text-gray-700"
+                  ? "bg-blue-100 text-blue-700"
+                  : "bg-gray-200 text-gray-700"
               }`}
             >
-              {condition === "New"
-                ? "✨ New"
-                : condition === "Good"
-                  ? "👍 Good"
-                  : "🛠 Used"}
+              {condition}
             </span>
           )}
         </div>
@@ -172,7 +146,6 @@ export default function DisplayCard({
 
       <p className="self-end text-sm font-semibold">${price}</p>
 
-      {/* Request button */}
       <button
         onClick={() => setShowRequestModal(true)}
         className="rounded-md bg-green-500 py-2 text-sm text-white transition-colors hover:bg-green-600"
@@ -180,14 +153,35 @@ export default function DisplayCard({
         Request
       </button>
 
-      {/* Request modal */}
       {showRequestModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-lg">
             <h2 className="mb-3 text-lg font-semibold">Request to Borrow</h2>
             <p className="mb-4 text-sm text-gray-600">
-              Would you like to request <strong>{title}</strong>?
+              Borrow <strong>{title}</strong>
             </p>
+
+            <div className="mb-4 flex flex-col gap-2 text-sm">
+              <label>
+                Start Date:
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-gray-300 p-2 focus:ring-1 focus:ring-green-500 focus:outline-none"
+                />
+              </label>
+              <label>
+                End Date:
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="mt-1 w-full rounded-md border border-gray-300 p-2 focus:ring-1 focus:ring-green-500 focus:outline-none"
+                />
+              </label>
+            </div>
+
             <textarea
               placeholder="Optional note to the lender..."
               rows={3}
@@ -195,6 +189,7 @@ export default function DisplayCard({
               onChange={(e) => setNote(e.target.value)}
               className="mb-4 w-full rounded-md border border-gray-300 p-2 text-sm focus:ring-1 focus:ring-green-500 focus:outline-none"
             />
+
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setShowRequestModal(false)}
@@ -227,9 +222,7 @@ function HeartIcon({ active }) {
       xmlns="http://www.w3.org/2000/svg"
       width="16"
       height="16"
-      className={
-        active ? "cursor-pointer text-red-600" : "cursor-pointer text-gray-400"
-      }
+      className={active ? "cursor-pointer text-red-600" : "cursor-pointer text-gray-400"}
       viewBox="0 0 16 16"
       fill="currentColor"
     >
@@ -242,18 +235,12 @@ function HeartIcon({ active }) {
 }
 
 function openInGoogleMaps(lat, lng, address = "") {
-  if (!lat || !lng) {
-    alert("Location not available for this listing.");
-    return;
-  }
-
-  // If address is available, include it for better display
+  if (!lat || !lng) return alert("Location not available.");
   const destination = address ? encodeURIComponent(address) : `${lat},${lng}`;
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${destination}`;
-  window.open(mapsUrl, "_blank"); // opens in new tab
+  window.open(mapsUrl, "_blank");
 }
 
-// Distance utility
 function haversine(lat1, lon1, lat2, lon2) {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;

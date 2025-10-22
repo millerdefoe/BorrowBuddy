@@ -175,10 +175,10 @@ export async function createBorrowRequest(borrowerId, params) {
     endDate,
     status: "Pending",
     createdAt: serverTimestamp(),
-    price: input.price ? parseFloat(input.price) : 0,
+    price: params.price ? parseFloat(input.price) : 0,
     favouritesCount: 0,
-    category: input.category || "",
-    condition: input.condition || "",
+    category: params.category || "",
+    condition: params.condition || "",
   };
 
   await addDoc(collection(db, "borrowRequests"), payload);
